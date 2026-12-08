@@ -766,7 +766,8 @@ const prevArch = await loadArchive();
 const curIds = new Set(cur.map(x => x.id));
 const gone = (prevArch.units || []).filter(u => u && u.id && !curIds.has(u.id) && TYPES[u.type]).map(u => ({ ...u, goneAt: u.goneAt || NOW.toISOString() })).filter(u => (NOW - new Date(u.goneAt)) / 864e5 <= ARCHIVE_DAYS);
 fs.rmSync(OUT, { recursive: true, force: true });
-LOCAL_IMG = (await localizeImages([...cur, ...gone].flatMap(u => u.img || []), { outDir: OUT, site: SITE })).ok;
+const IMG = await localizeImages([...cur, ...gone].flatMap(u => u.img || []), { outDir: OUT, site: SITE });
+LOCAL_IMG = IMG.ok;
 const all = cur.map(enrich);
 const goneUnits = gone.map(enrich).filter(g => !all.some(a => a.url === g.url));
 const rent = all.filter(x => x.isRent), sale = all.filter(x => !x.isRent);
@@ -884,5 +885,5 @@ write('data/id-url.json', JSON.stringify(Object.fromEntries(all.map(x => [String
 write('data/urls.txt', urls.map(x => SITE + x.u).join('\n') + '\n');
 fs.writeFileSync(path.join(OUT, 'CNAME'), 'canholumi.com\n');
 fs.writeFileSync(path.join(OUT, '.nojekyll'), '');
-fs.writeFileSync(path.join(OUT, 'data-hash.txt'), sha(JSON.stringify(cur) + ASSET_VER + GA_ID + fs.readFileSync('build.mjs', 'utf8') + JSON.stringify(gone.map(g => g.id)) + [...LOCAL_IMG].sort().join()) + '\n');
+fs.writeFileSync(path.join(OUT, 'data-hash.txt'), sha(JSON.stringify(cur) + ASSET_VER + GA_ID + fs.readFileSync('build.mjs', 'utf8') + JSON.stringify(gone.map(g => g.id)) + IMG.sig) + '\n');
 console.log(`OK: ${all.length} căn (${rent.length} thuê, ${sale.length} bán), ${goneUnits.length} căn đã gỡ lưu trữ, ${pages.length} trang danh sách, ${urls.length} URL trong sitemap`);

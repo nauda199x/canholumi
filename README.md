@@ -24,4 +24,5 @@ Không đưa ghi chú nội bộ (cột note) của bảng hàng lên web.
 - Ảnh căn không còn gọi thẳng Google Drive từ trình duyệt khách (Drive hay chặn khi tải hàng loạt → hiện dấu "?").
 - `images.mjs`: lúc build tải ảnh từ Drive, nén webp 2 cỡ (`/img/can/<id>-w600.webp` cho thẻ căn, `-w1280.webp` cho trang căn) và phục vụ trên canholumi.com.
 - Bộ nhớ đệm `.imgcache/` được GitHub Actions giữ giữa các lần build → mỗi ảnh chỉ tải 1 lần; mỗi lần build tải mới tối đa ~4 phút, ảnh chưa kịp tải tạm dùng link Drive và tải tiếp ở lần sau.
+- Đồng bộ bảng hàng: thêm/bớt/đổi link ảnh hay đổi thứ tự trên bảng hàng → web cập nhật ở lần build kế tiếp (≤5 phút). Thay nội dung ngay trên cùng file Drive (giữ link) → mỗi ảnh được tải lại so sánh 24 giờ/lần, khác thì thay. Cần lên ngay thì đổi sang link ảnh mới trên bảng hàng.
 - Ảnh nào lỗi trên trình duyệt sẽ tự đổi sang link dự phòng (`data-fb`: Drive → lh3), cuối cùng là ảnh tiện ích – không còn dấu "?".
