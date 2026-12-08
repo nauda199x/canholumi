@@ -94,7 +94,7 @@
 <p class="code">Mã ${esc(u.id)}${u.goneAt ? ' · đã gỡ khỏi bảng hàng' : ''}</p></div></article>`;
   }
 
-  const scopeOk = (sc, u) => !!sc && !('rent' in sc && (sc.rent ? !u.isRent : u.isRent)) && (!sc.tower || u.tower === sc.tower) && (!sc.type || u.type === sc.type) && (!sc.int || u.intKey === sc.int) && (!sc.pmax || (u.price >= sc.pmin && u.price <= sc.pmax));
+  const scopeOk = (sc, u) => !!sc && !('rent' in sc && (sc.rent ? !u.isRent : u.isRent)) && (!sc.tower || u.tower === sc.tower) && (!sc.type || u.type === sc.type) && (!sc.int || u.intKey === sc.int) && (!sc.pmax || (u.price > 0 && u.price >= sc.pmin && u.price <= sc.pmax)) && (!sc.tpre || u.tower.startsWith(sc.tpre)) && (!sc.amax || (u.area >= sc.amin && u.area <= sc.amax));
 
   // ---------- Lưu căn ----------
   let saved = store.get('lumi-saved', []);

@@ -27,7 +27,7 @@ export const L = {
     h1: 'Lumi Hanoi apartments for rent',
     lead: (n, a, b) => `<b>${n} apartments</b> available now at Lumi Hanoi (CapitaLand), Thang Long Avenue, West Hanoi. Rent from ${a} to ${b} VND per month. Listings sync with our live inventory every minute.`,
     homeTitle: (n, a) => `Lumi Hanoi Apartments for Rent – ${n} units from ${a} VND`,
-    homeDesc: (n, p) => `${n} apartments for rent at Lumi Hanoi (CapitaLand), Thang Long Avenue: 1, 2 and 3 bedrooms, furnished or basic, real photos, live availability. Zalo ${p}.`,
+    homeDesc: (n, p) => `${n} apartments for rent at Lumi Hanoi (CapitaLand), Tay Mo, Nam Tu Liem, Thang Long Avenue: 1, 2 and 3 bedrooms, furnished or basic, real photos, live availability. Zalo ${p}.`,
     byType: 'Rent by apartment type', cols: ['', 'Units', 'From', 'Median', 'Up to'],
     available: 'Available apartments', more: 'Show more',
     living: 'Living at Lumi Hanoi',

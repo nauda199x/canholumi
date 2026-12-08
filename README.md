@@ -26,3 +26,12 @@ Không đưa ghi chú nội bộ (cột note) của bảng hàng lên web.
 - Bộ nhớ đệm `.imgcache/` được GitHub Actions giữ giữa các lần build → mỗi ảnh chỉ tải 1 lần; mỗi lần build tải mới tối đa ~4 phút, ảnh chưa kịp tải tạm dùng link Drive và tải tiếp ở lần sau.
 - Đồng bộ bảng hàng: thêm/bớt/đổi link ảnh hay đổi thứ tự trên bảng hàng → web cập nhật ở lần build kế tiếp (≤5 phút). Thay nội dung ngay trên cùng file Drive (giữ link) → mỗi ảnh được tải lại so sánh 24 giờ/lần, khác thì thay. Cần lên ngay thì đổi sang link ảnh mới trên bảng hàng.
 - Ảnh nào lỗi trên trình duyệt sẽ tự đổi sang link dự phòng (`data-fb`: Drive → lh3), cuối cùng là ảnh tiện ích – không còn dấu "?".
+
+## SEO theo bảng từ khóa (08/12/2026)
+Theo file `Tu_khoa_SEO_Thue_Lumi_Ha_Noi.xlsx`:
+- Trang phân khu `/cho-thue/lumi-signature/`, `/cho-thue/lumi-elite/`, `/cho-thue/lumi-prestige/` (tự tạo khi có ≥3 căn thuê; tòa S→Signature, P→Prestige, E→Elite).
+- Trang theo diện tích `/cho-thue/can-ho-<54>m2/` (nhóm trong `AREA_GROUPS`, ≥3 căn).
+- Trang giá `/cho-thue/gia-duoi-10-trieu/`; trang theo khoảng giá bỏ căn "giá liên hệ".
+- Tiêu đề trang loại căn, tòa, nội thất, giá viết lại theo cụm "thuê chung cư/căn hộ Lumi …".
+- Trang chủ, Xung quanh: thêm CapitaLand/Capital Land, Tây Mỗ, Nam Từ Liêm cũ, Đại lộ Thăng Long. FAQ mới ở trang chủ, Bảng giá, Kinh nghiệm thuê.
+- Chưa làm (cần số liệu/xác nhận): 4PN, penthouse; tiểu khu Sole/Luna; phí dịch vụ, phí gửi xe; so sánh với Vinhomes Smart City.
