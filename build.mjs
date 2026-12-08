@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { localizeImages } from './images.mjs';
 import { L as LANGS, LANG_ORDER, HREFLANG, LANG_LABEL, OG_LOCALE, dirOf } from './i18n.mjs';
 
 const SITE = 'https://canholumi.com';
@@ -102,10 +103,17 @@ function enrich(u) {
     ...u, t, priceText, interior: u.intKey ? INTERIORS[u.intKey].label : '',
     url: `/can-ho/${u.isRent ? 'cho-thue' : 'ban'}-can-ho-lumi-${t.code}-${u.tower.toLowerCase()}-${slugId(u.id)}/`,
     oldUrl: `/can-ho/${u.isRent ? 'thue' : 'ban'}-${t.slug}-${u.tower.toLowerCase()}-${slugId(u.id)}/`,
-    imgs: u.img.map(id => `https://drive.google.com/thumbnail?id=${id}&sz=w1280`),
+    imgs: u.img.map(id => LOCAL_IMG.has(id) ? `${SITE}/img/can/${id}-w1280.webp` : `https://drive.google.com/thumbnail?id=${id}&sz=w1280`),
     title: `${u.isRent ? 'Cho thuê' : 'Bán'} ${t.name} Lumi Hà Nội tòa ${u.tower}${u.area ? `, ${m2(u.area).replace(' ', '')}` : ''}`,
   };
 }
+// ---------- Ảnh căn ----------
+// Ảnh căn được tải về và phục vụ trên canholumi.com (images.mjs). Căn nào chưa có bản trên web thì dùng link Drive.
+// data-fb: danh sách link dự phòng, site.js tự đổi sang link tiếp theo nếu ảnh lỗi.
+let LOCAL_IMG = new Set();
+const imgId = u => (/\/img\/can\/([\w-]+)-w\d+\.webp/.exec(u) || /[?&]id=([\w-]+)/.exec(u) || [])[1];
+const im = (u, w) => u.includes('/img/can/') ? u.replace('-w1280.webp', w === 'w600' ? '-w600.webp' : '-w1280.webp') : u.replace('w1280', w);
+const fb = (u, w) => { const id = imgId(u); if (!id) return ''; const lh3 = `https://lh3.googleusercontent.com/d/${id}=${w}`; return ` data-fb="${u.includes('/img/can/') ? `https://drive.google.com/thumbnail?id=${id}&sz=${w} ` : ''}${lh3}"`; };
 const score = u => (u.real ? 2 : 0) + (u.img.length ? 1 : 0);
 const sortUnits = list => [...list].sort((a, b) => score(b) - score(a) || (b.updated || '').localeCompare(a.updated || '') || a.price - b.price);
 
@@ -256,7 +264,7 @@ const faqHtml = (faq, h = 'Câu hỏi thường gặp') => `<section class="faq 
 function card(x, i = 9) {
   const img = x.imgs[0];
   return `<article class="card" data-id="${esc(x.id)}" data-rent="${x.isRent ? 1 : 0}" data-type="${x.type}" data-tower="${x.tower}" data-int="${x.intKey}" data-dir="${esc(x.dir)}" data-price="${x.price}" data-area="${x.area || 0}" data-img="${esc((x.img || [])[0] || '')}" data-new="${score(x)}${x.updated || ''}">
-<a class="card-media" href="${x.url}" tabindex="-1" aria-hidden="true">${img ? `<img src="${img.replace('w1280', 'w600')}" alt="${esc(x.title)}" loading="${i < 3 ? 'eager' : 'lazy'}" decoding="async" width="600" height="450">` : `<img src="/img/lumi/${fillFor(x.id)}-480.webp" alt="" loading="lazy" decoding="async" width="480" height="360"><span class="fillnote">Ảnh căn đang cập nhật</span>`}
+<a class="card-media" href="${x.url}" tabindex="-1" aria-hidden="true">${img ? `<img src="${im(img, 'w600')}"${fb(img, 'w600')} alt="${esc(x.title)}" loading="${i < 3 ? 'eager' : 'lazy'}" decoding="async" width="600" height="450">` : `<img src="/img/lumi/${fillFor(x.id)}-480.webp" alt="" loading="lazy" decoding="async" width="480" height="360"><span class="fillnote">Ảnh căn đang cập nhật</span>`}
 <span class="tags">${x.real ? '<span class="tag tag-real">Ảnh thật</span>' : x.imgs.length ? '<span class="tag">Ảnh minh hoạ</span>' : '<span class="tag">Ảnh tiện ích</span>'}${x.intKey === 'full' ? '<span class="tag tag-full">Full nội thất</span>' : ''}</span>${x.imgs.length > 1 ? `<span class="count">${I.camera}${x.imgs.length}</span>` : ''}</a>
 <button class="save" type="button" data-save="${esc(x.id)}" aria-pressed="false" aria-label="Lưu căn ${esc(x.id)}">${I.heart}</button>
 <div class="card-body">
@@ -489,9 +497,9 @@ function unitPage(x, all) {
   }
   const pos = x.price && ps.n >= 3 && ps.max > ps.min ? Math.max(0, Math.min(100, (x.price - ps.min) / (ps.max - ps.min) * 100)) : null;
   const imgs = x.imgs;
-  const gallery = imgs.length ? `<div class="gal gal-${Math.min(imgs.length, 5)}">${imgs.slice(0, 5).map((u, i) => `<button type="button" class="gal-i" data-open="${i}" aria-label="Xem ảnh ${i + 1} trên ${imgs.length}"><img src="${i ? u.replace('w1280', 'w800') : u}" alt="${esc(x.title)} – ảnh ${i + 1}" ${i ? 'loading="lazy"' : 'fetchpriority="high"'} decoding="async" width="1280" height="960">${i === 4 && imgs.length > 5 ? `<span class="gal-more">+${imgs.length - 5} ảnh</span>` : ''}</button>`).join('')}</div>
+  const gallery = imgs.length ? `<div class="gal gal-${Math.min(imgs.length, 5)}">${imgs.slice(0, 5).map((u, i) => `<button type="button" class="gal-i" data-open="${i}" aria-label="Xem ảnh ${i + 1} trên ${imgs.length}"><img src="${i ? im(u, 'w800') : u}"${fb(u, i ? 'w800' : 'w1280')} alt="${esc(x.title)} – ảnh ${i + 1}" ${i ? 'loading="lazy"' : 'fetchpriority="high"'} decoding="async" width="1280" height="960">${i === 4 && imgs.length > 5 ? `<span class="gal-more">+${imgs.length - 5} ảnh</span>` : ''}</button>`).join('')}</div>
 <p class="g-note">${x.real ? `${I.camera}${imgs.length} ảnh chụp thực tế căn ${esc(x.id)}. Bấm vào ảnh để xem cỡ lớn.` : `${I.camera}Ảnh minh hoạ căn cùng loại, cùng kiểu nội thất. Nhắn Zalo để nhận ảnh, video thực tế của căn này.`}</p>
-<dialog class="lb" aria-label="Thư viện ảnh"><div class="lb-track">${imgs.map((u, i) => `<figure><img data-src="${u.replace('w1280', 'w1600')}" alt="${esc(x.title)} – ảnh ${i + 1}"><figcaption>${i + 1}/${imgs.length}</figcaption></figure>`).join('')}</div><button type="button" class="lb-x" aria-label="Đóng">×</button><button type="button" class="lb-p" aria-label="Ảnh trước">‹</button><button type="button" class="lb-n" aria-label="Ảnh sau">›</button></dialog>`
+<dialog class="lb" aria-label="Thư viện ảnh"><div class="lb-track">${imgs.map((u, i) => `<figure><img data-src="${im(u, 'w1600')}"${fb(u, 'w1600')} alt="${esc(x.title)} – ảnh ${i + 1}"><figcaption>${i + 1}/${imgs.length}</figcaption></figure>`).join('')}</div><button type="button" class="lb-x" aria-label="Đóng">×</button><button type="button" class="lb-p" aria-label="Ảnh trước">‹</button><button type="button" class="lb-n" aria-label="Ảnh sau">›</button></dialog>`
     : `<div class="gal gal-empty">${pic(HERO, { sizes: '(max-width: 900px) 100vw, 70vw', alt: 'Hồ bơi nội khu Lumi Hà Nội' })}<span class="noimg-note">Ảnh căn đang cập nhật – ảnh trên là tiện ích nội khu Lumi. Nhắn Zalo để nhận ảnh, video căn.</span></div>`;
   const body = `<div class="wrap">${bc.html}</div>
 <article class="unit wrap" data-unit="${esc(x.id)}">
@@ -679,7 +687,7 @@ function langCard(x, lc, i = 9) {
   const fl = LANGS[lc], v = lText(lc, x), url = langUnitUrl(x, lc);
   const img = x.imgs[0];
   return `<article class="card" data-id="${esc(x.id)}" data-rent="1" data-type="${x.type}" data-tower="${x.tower}" data-int="${x.intKey}" data-price="${x.price}" data-area="${x.area || 0}" data-new="${score(x)}${x.updated || ''}">
-<a class="card-media" href="${url}" tabindex="-1" aria-hidden="true">${img ? `<img src="${img.replace('w1280', 'w600')}" alt="${esc(fl.unitTitle(v.t, x.tower, x.area))}" loading="${i < 3 ? 'eager' : 'lazy'}" decoding="async" width="600" height="450">` : `<img src="/img/lumi/${fillFor(x.id)}-480.webp" alt="" loading="lazy" decoding="async" width="480" height="360"><span class="fillnote">${fl.amen}</span>`}
+<a class="card-media" href="${url}" tabindex="-1" aria-hidden="true">${img ? `<img src="${im(img, 'w600')}"${fb(img, 'w600')} alt="${esc(fl.unitTitle(v.t, x.tower, x.area))}" loading="${i < 3 ? 'eager' : 'lazy'}" decoding="async" width="600" height="450">` : `<img src="/img/lumi/${fillFor(x.id)}-480.webp" alt="" loading="lazy" decoding="async" width="480" height="360"><span class="fillnote">${fl.amen}</span>`}
 <span class="tags">${x.real ? `<span class="tag tag-real">${fl.real}</span>` : x.imgs.length ? `<span class="tag">${fl.illus}</span>` : ''}${x.intKey === 'full' ? `<span class="tag tag-full">${fl.int.full}</span>` : ''}</span>${x.imgs.length > 1 ? `<span class="count">${I.camera}${x.imgs.length}</span>` : ''}</a>
 <div class="card-body">
 <p class="price">${esc(v.p || 'Zalo')}</p>
@@ -710,9 +718,9 @@ function langUnit(x, all, lc) {
   const dt = x.updated ? x.updated.split('-').reverse().join('/') : '';
   const rows = [[fl.fType, v.t, I.bed], [fl.fArea, x.area ? `${x.area} m²` : '', I.area], [fl.fTower, x.tower, I.tower], [fl.fDir, v.d, I.dir], [fl.fInt, x.intKey ? v.i : '', I.sofa], [fl.fUpd, dt, I.check]].filter(r => r[1]);
   const imgs = x.imgs;
-  const gallery = imgs.length ? `<div class="gal gal-${Math.min(imgs.length, 5)}">${imgs.slice(0, 5).map((u, i) => `<button type="button" class="gal-i" data-open="${i}" aria-label="${esc(fl.photo(i + 1, imgs.length))}"><img src="${i ? u.replace('w1280', 'w800') : u}" alt="${esc(title)} – ${esc(fl.photo(i + 1, imgs.length))}" ${i ? 'loading="lazy"' : 'fetchpriority="high"'} decoding="async" width="1280" height="960">${i === 4 && imgs.length > 5 ? `<span class="gal-more">+${imgs.length - 5}</span>` : ''}</button>`).join('')}</div>
+  const gallery = imgs.length ? `<div class="gal gal-${Math.min(imgs.length, 5)}">${imgs.slice(0, 5).map((u, i) => `<button type="button" class="gal-i" data-open="${i}" aria-label="${esc(fl.photo(i + 1, imgs.length))}"><img src="${i ? im(u, 'w800') : u}"${fb(u, i ? 'w800' : 'w1280')} alt="${esc(title)} – ${esc(fl.photo(i + 1, imgs.length))}" ${i ? 'loading="lazy"' : 'fetchpriority="high"'} decoding="async" width="1280" height="960">${i === 4 && imgs.length > 5 ? `<span class="gal-more">+${imgs.length - 5}</span>` : ''}</button>`).join('')}</div>
 <p class="g-note">${I.camera}${x.real ? fl.gReal(imgs.length) : fl.gIllus}</p>
-<dialog class="lb" aria-label="${fl.gallery}"><div class="lb-track">${imgs.map((u, i) => `<figure><img data-src="${u.replace('w1280', 'w1600')}" alt="${esc(title)} – ${esc(fl.photo(i + 1, imgs.length))}"><figcaption>${i + 1}/${imgs.length}</figcaption></figure>`).join('')}</div><button type="button" class="lb-x" aria-label="${fl.close}">×</button><button type="button" class="lb-p" aria-label="${fl.prev}">‹</button><button type="button" class="lb-n" aria-label="${fl.next}">›</button></dialog>`
+<dialog class="lb" aria-label="${fl.gallery}"><div class="lb-track">${imgs.map((u, i) => `<figure><img data-src="${im(u, 'w1600')}"${fb(u, 'w1600')} alt="${esc(title)} – ${esc(fl.photo(i + 1, imgs.length))}"><figcaption>${i + 1}/${imgs.length}</figcaption></figure>`).join('')}</div><button type="button" class="lb-x" aria-label="${fl.close}">×</button><button type="button" class="lb-p" aria-label="${fl.prev}">‹</button><button type="button" class="lb-n" aria-label="${fl.next}">›</button></dialog>`
     : `<div class="gal gal-empty">${pic(HERO, { sizes: '(max-width: 900px) 100vw, 70vw', alt: 'Lumi Hanoi' })}<span class="noimg-note">${fl.gNone}</span></div>`;
   const similar = all.filter(y => y.id !== x.id && y.isRent && y.type === x.type).sort((a, b) => (b.tower === x.tower) - (a.tower === x.tower) || score(b) - score(a) || Math.abs(a.price - x.price) - Math.abs(b.price - x.price)).slice(0, 8);
   const descr = fl.desc(x, v.t, x.intKey ? v.i : '', v.d, v.p);
@@ -757,11 +765,12 @@ if (cur.filter(x => x.isRent).length < 20) throw new Error('Quá ít căn – d�
 const prevArch = await loadArchive();
 const curIds = new Set(cur.map(x => x.id));
 const gone = (prevArch.units || []).filter(u => u && u.id && !curIds.has(u.id) && TYPES[u.type]).map(u => ({ ...u, goneAt: u.goneAt || NOW.toISOString() })).filter(u => (NOW - new Date(u.goneAt)) / 864e5 <= ARCHIVE_DAYS);
+fs.rmSync(OUT, { recursive: true, force: true });
+LOCAL_IMG = (await localizeImages([...cur, ...gone].flatMap(u => u.img || []), { outDir: OUT, site: SITE })).ok;
 const all = cur.map(enrich);
 const goneUnits = gone.map(enrich).filter(g => !all.some(a => a.url === g.url));
 const rent = all.filter(x => x.isRent), sale = all.filter(x => !x.isRent);
 
-fs.rmSync(OUT, { recursive: true, force: true });
 fs.cpSync('static', OUT, { recursive: true });
 
 const urls = [];
@@ -875,5 +884,5 @@ write('data/id-url.json', JSON.stringify(Object.fromEntries(all.map(x => [String
 write('data/urls.txt', urls.map(x => SITE + x.u).join('\n') + '\n');
 fs.writeFileSync(path.join(OUT, 'CNAME'), 'canholumi.com\n');
 fs.writeFileSync(path.join(OUT, '.nojekyll'), '');
-fs.writeFileSync(path.join(OUT, 'data-hash.txt'), sha(JSON.stringify(cur) + ASSET_VER + GA_ID + fs.readFileSync('build.mjs', 'utf8') + JSON.stringify(gone.map(g => g.id))) + '\n');
+fs.writeFileSync(path.join(OUT, 'data-hash.txt'), sha(JSON.stringify(cur) + ASSET_VER + GA_ID + fs.readFileSync('build.mjs', 'utf8') + JSON.stringify(gone.map(g => g.id)) + [...LOCAL_IMG].sort().join()) + '\n');
 console.log(`OK: ${all.length} căn (${rent.length} thuê, ${sale.length} bán), ${goneUnits.length} căn đã gỡ lưu trữ, ${pages.length} trang danh sách, ${urls.length} URL trong sitemap`);

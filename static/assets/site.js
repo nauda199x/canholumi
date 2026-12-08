@@ -6,6 +6,18 @@
   const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
   const $ = (s, r = document) => r.querySelector(s);
 
+  // ---------- Ảnh căn: tự đổi sang link dự phòng khi ảnh lỗi (không để hiện dấu "?") ----------
+  // Ảnh căn phục vụ từ canholumi.com/img/can/; nếu lỗi thì thử Drive, lh3, cuối cùng hiện ảnh tiện ích.
+  const imgFail = img => {
+    const l = (img.dataset.fb || '').split(' ').filter(Boolean);
+    if (l.length) { img.dataset.fb = l.slice(1).join(' '); img.removeAttribute('srcset'); img.src = l[0]; }
+    else if (!img.dataset.dead) { img.dataset.dead = 1; img.removeAttribute('srcset'); img.src = '/img/lumi/ho-boi-cong-vien-lumi-ha-noi-480.webp'; }
+  };
+  document.addEventListener('error', e => { const t = e.target; if (t && t.tagName === 'IMG' && 'fb' in t.dataset) imgFail(t); }, true);
+  document.querySelectorAll('img[data-fb]').forEach(i => { if (i.getAttribute('src') && i.complete && i.naturalWidth === 0) imgFail(i); });
+  const im = (u, w) => u.replace('-w1280.webp', w === 'w600' ? '-w600.webp' : '-w1280.webp');
+  const fb = (u, w) => { const id = (/\/img\/can\/([\w-]+)-w/.exec(u) || [])[1]; return id ? ` data-fb="https://drive.google.com/thumbnail?id=${id}&sz=${w} https://lh3.googleusercontent.com/d/${id}=${w}"` : ''; };
+
   // ---------- Dịch toàn bộ web (Google Dịch) ----------
   // Bấm ngôn ngữ trên trang tiếng Việt → lưu cookie googtrans=/vi/<mã> → mọi trang tiếng Việt tự dịch, giữ nguyên khi chuyển trang.
   // Vào trang ngoại ngữ (/en/ /ko/ /zh/ /ja/) cũng lưu lựa chọn đó. Bấm "Tiếng Việt" → xoá cookie, về tiếng Việt.
@@ -63,7 +75,7 @@
     const slug = String(x.id).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     return {
       id: String(x.id), isRent, type: x.type, t, tower, price, intKey, dir, area: Number(x.area) || 0, updated, real: (x.real ?? x.mediaStatus === 'verified') && ids.length > 0,
-      imgs: ids.map(id => `https://drive.google.com/thumbnail?id=${id}&sz=w1280`), img0: ids[0] || '',
+      imgs: ids.map(id => `/img/can/${id}-w1280.webp`), img0: ids[0] || '',
       priceText: !price ? 'Liên hệ' : isRent ? `${num(price / 1e6, 1)} triệu/tháng` : `${num(price / 1e9, 3)} tỷ`,
       url: `/can-ho/${isRent ? 'cho-thue' : 'ban'}-can-ho-lumi-${t[0]}-${tower.toLowerCase()}-${slug}/`, goneAt: x.goneAt,
     };
@@ -74,7 +86,7 @@
   function cardHtml(u, href, isNew) {
     const img = u.imgs[0];
     return `<article class="card" data-id="${esc(u.id)}" data-rent="${u.isRent ? 1 : 0}" data-type="${u.type}" data-tower="${esc(u.tower)}" data-int="${u.intKey}" data-dir="${esc(u.dir)}" data-price="${u.price}" data-area="${u.area}" data-img="${esc(u.img0 || '')}" data-new="${score(u)}${u.updated || ''}">
-<a class="card-media" href="${href || u.url}" tabindex="-1" aria-hidden="true">${img ? `<img src="${img.replace('w1280', 'w600')}" alt="${esc(cap(u.t[2]))} tòa ${esc(u.tower)} Lumi Hà Nội" loading="lazy" width="600" height="450">` : `<img src="/img/lumi/${fillFor(u.id)}-480.webp" alt="" loading="lazy" width="480" height="360"><span class="fillnote">Ảnh căn đang cập nhật</span>`}
+<a class="card-media" href="${href || u.url}" tabindex="-1" aria-hidden="true">${img ? `<img src="${im(img, 'w600')}"${fb(img, 'w600')} alt="${esc(cap(u.t[2]))} tòa ${esc(u.tower)} Lumi Hà Nội" loading="lazy" width="600" height="450">` : `<img src="/img/lumi/${fillFor(u.id)}-480.webp" alt="" loading="lazy" width="480" height="360"><span class="fillnote">Ảnh căn đang cập nhật</span>`}
 <span class="tags">${u.real ? '<span class="tag tag-real">Ảnh thật</span>' : u.imgs.length ? '<span class="tag">Ảnh minh hoạ</span>' : '<span class="tag">Ảnh tiện ích</span>'}${u.intKey === 'full' ? '<span class="tag tag-full">Full nội thất</span>' : ''}</span>${isNew ? '<span class="newtag">Mới</span>' : ''}</a>
 <button class="save" type="button" data-save="${esc(u.id)}" aria-pressed="false" aria-label="Lưu căn ${esc(u.id)}">${SVG.heart}</button>
 <div class="card-body"><p class="price" data-f="price">${esc(u.priceText)}</p><h3><a href="${href || u.url}">${esc(cap(u.t[1]))} · Tòa ${esc(u.tower)}</a></h3>
@@ -395,7 +407,7 @@
     document.title = `${title} – ${u.priceText} | Căn Hộ Lumi`;
     const rows = [['Loại căn', cap(u.t[1])], ['Diện tích', u.area ? `${num(u.area, 1)} m²` : ''], ['Tòa', u.tower], ['Hướng ban công', u.dir], ['Nội thất', u.intKey === 'full' ? 'Full nội thất' : u.intKey ? 'Nội thất cơ bản' : '']].filter(r => r[1]);
     dyn.innerHTML = `<header class="u-head"><div><h1>${esc(title)}</h1><p class="u-sub">Mã căn <b>${esc(u.id)}</b> · căn vừa thêm vào bảng hàng</p></div></header>
-${u.imgs.length ? `<div class="gal gal-${Math.min(u.imgs.length, 5)}">${u.imgs.slice(0, 5).map((s, i) => `<span class="gal-i"><img src="${s}" alt="${esc(title)} – ảnh ${i + 1}"></span>`).join('')}</div><p class="g-note">${u.real ? 'Ảnh chụp thực tế.' : 'Ảnh minh hoạ căn cùng loại, cùng kiểu nội thất.'}</p>` : ''}
+${u.imgs.length ? `<div class="gal gal-${Math.min(u.imgs.length, 5)}">${u.imgs.slice(0, 5).map((s, i) => `<span class="gal-i"><img src="${s}"${fb(s, 'w1280')} alt="${esc(title)} – ảnh ${i + 1}"></span>`).join('')}</div><p class="g-note">${u.real ? 'Ảnh chụp thực tế.' : 'Ảnh minh hoạ căn cùng loại, cùng kiểu nội thất.'}</p>` : ''}
 <div class="u-grid"><div class="u-main"><section><h2>Thông tin căn</h2><dl class="u-facts">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></section></div>
 <aside class="u-side"><div class="u-card"><p class="u-price">${esc(u.priceText)}</p><a class="btn btn-zalo wide" href="${ZALO}" rel="nofollow">Nhắn Zalo hỏi căn này</a><a class="btn btn-line wide" href="tel:0977923284">Gọi 0977 923 284</a><p class="u-hint">Gửi mã <b>${esc(u.id)}</b> khi nhắn để được hẹn xem nhà.</p></div></aside></div>`;
   }

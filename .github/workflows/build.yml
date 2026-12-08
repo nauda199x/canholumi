@@ -18,8 +18,23 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Cài sharp (nén ảnh căn sang webp)
+        run: npm i --no-save --no-package-lock --no-audit --no-fund sharp@0.33.5
+      - name: Lấy ảnh căn đã tải ở lần trước
+        uses: actions/cache/restore@v4
+        with:
+          path: .imgcache
+          key: imgcache-${{ github.run_id }}
+          restore-keys: imgcache-
       - name: Build từ bảng hàng
         run: node build.mjs
+      - name: Lưu ảnh căn cho lần sau
+        if: always() && hashFiles('.imgcache/ids.txt') != ''
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: .imgcache
+          key: imgcache-${{ hashFiles('.imgcache/ids.txt') }}
       - name: Kiểm tra on-page SEO
         run: node audit.mjs
         continue-on-error: true

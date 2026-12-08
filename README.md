@@ -19,3 +19,9 @@ Không đưa ghi chú nội bộ (cột note) của bảng hàng lên web.
 - Mỗi ngôn ngữ có trang chủ danh sách căn cho thuê và trang riêng từng căn: `/<ngôn ngữ>/apartment/lumi-hanoi-<loại>-<tòa>-<mã>/`.
 - Chữ giao diện nằm trong `i18n.mjs`. Các trang nối nhau bằng thẻ `hreflang`; nút đổi ngôn ngữ trên menu mở đúng căn đó ở ngôn ngữ khác.
 - Sitemap riêng cho trang ngoại ngữ: `sitemap-ngoai-ngu.xml`.
+
+## Ảnh căn hộ (08/12/2026)
+- Ảnh căn không còn gọi thẳng Google Drive từ trình duyệt khách (Drive hay chặn khi tải hàng loạt → hiện dấu "?").
+- `images.mjs`: lúc build tải ảnh từ Drive, nén webp 2 cỡ (`/img/can/<id>-w600.webp` cho thẻ căn, `-w1280.webp` cho trang căn) và phục vụ trên canholumi.com.
+- Bộ nhớ đệm `.imgcache/` được GitHub Actions giữ giữa các lần build → mỗi ảnh chỉ tải 1 lần; mỗi lần build tải mới tối đa ~4 phút, ảnh chưa kịp tải tạm dùng link Drive và tải tiếp ở lần sau.
+- Ảnh nào lỗi trên trình duyệt sẽ tự đổi sang link dự phòng (`data-fb`: Drive → lh3), cuối cùng là ảnh tiện ích – không còn dấu "?".
