@@ -111,14 +111,24 @@
   if (lb) {
     const track = $('.lb-track', lb), figs = $$('figure', lb);
     const load = i => { const im = figs[i]?.querySelector('img'); if (im && !im.src) im.src = im.dataset.src; };
+    const prev = $('.lb-p', lb), next = $('.lb-n', lb);
+    const cur = () => Math.round(track.scrollLeft / (track.clientWidth || 1));
+    const mark = () => { const i = cur(); prev.disabled = i <= 0; next.disabled = i >= figs.length - 1; load(i); load(i + 1); load(i - 1); };
     const go = i => { i = Math.max(0, Math.min(figs.length - 1, i)); load(i); load(i + 1); load(i - 1); track.scrollTo({ left: i * track.clientWidth, behavior: 'smooth' }); };
-    const cur = () => Math.round(track.scrollLeft / track.clientWidth);
-    $$('[data-open]').forEach(b => b.addEventListener('click', () => { const i = +b.dataset.open; lb.showModal(); load(i); track.scrollLeft = i * track.clientWidth; load(i + 1); }));
+    $$('[data-open]').forEach(b => b.addEventListener('click', () => {
+      const i = +b.dataset.open; document.documentElement.classList.add('lb-open'); lb.showModal(); load(i); load(i + 1);
+      requestAnimationFrame(() => { track.scrollLeft = i * track.clientWidth; mark(); });
+    }));
+    lb.addEventListener('close', () => document.documentElement.classList.remove('lb-open'));
     $('.lb-x', lb).onclick = () => lb.close();
-    $('.lb-p', lb).onclick = () => go(cur() - 1);
-    $('.lb-n', lb).onclick = () => go(cur() + 1);
-    track.addEventListener('scroll', () => { const i = cur(); load(i); load(i + 1); }, { passive: true });
-    lb.addEventListener('keydown', e => { if (e.key === 'ArrowRight') go(cur() + 1); if (e.key === 'ArrowLeft') go(cur() - 1); });
+    prev.onclick = () => go(cur() - 1);
+    next.onclick = () => go(cur() + 1);
+    // Bấm vào vùng tối ngoài ảnh để đóng
+    figs.forEach(f => f.addEventListener('click', e => { if (e.target === f) lb.close(); }));
+    let t; track.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(mark, 60); }, { passive: true });
+    // Giữ đúng ảnh khi xoay máy / đổi cỡ cửa sổ
+    let keep = 0; window.addEventListener('resize', () => { if (!lb.open) return; keep = keep || cur(); requestAnimationFrame(() => { track.scrollLeft = keep * track.clientWidth; keep = 0; }); });
+    lb.addEventListener('keydown', e => { if (e.key === 'ArrowRight') { e.preventDefault(); go(cur() + 1); } if (e.key === 'ArrowLeft') { e.preventDefault(); go(cur() - 1); } });
   }
 
   // ---------- Bộ lọc thông minh (1 bộ lọc duy nhất) + phân trang ----------
