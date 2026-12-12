@@ -129,6 +129,7 @@ const sortUnits = list => [...list].sort((a, b) => score(b) - score(a) || (b.upd
 
 // ---------- Khung trang ----------
 const ASSET_VER = sha(fs.readFileSync('static/assets/site.js', 'utf8')).slice(0, 8);
+const QUIZ_VER = sha(fs.readFileSync('static/assets/tim-can.js', 'utf8')).slice(0, 8);
 const minCss = c => c.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s*\n\s*/g, '').replace(/\s*([{}:;,>])\s*/g, '$1').replace(/;}/g, '}');
 const INLINE_CSS = minCss(fs.readFileSync('static/assets/fonts.css', 'utf8') + fs.readFileSync('static/assets/site.css', 'utf8'));
 const FONT_PRELOAD = ['latin-400', 'vietnamese-400', 'latin-800'].map(f => `<link rel="preload" href="/fonts/bvp-${f}.woff2" as="font" type="font/woff2" crossorigin>`).join('\n');
@@ -176,7 +177,7 @@ function layout({ title: rawTitle, desc, canonical, body, jsonld = [], ogImage, 
   // Trang ngoại ngữ: bấm Tiếng Việt → bỏ dịch, về đúng trang tiếng Việt.
   const langLinks = LANG_ORDER.filter(l => l !== lang).map(l => `<a class="lg" data-tr="${l}" href="${altMap[HREFLANG[l]] || (l === 'vi' ? '/' : `/${l}/`)}" hreflang="${HREFLANG[l]}" lang="${HREFLANG[l]}">${LANG_LABEL[l]}</a>`).join('');
   const langCur = lang === 'vi' ? `<a class="lg lg-vi" data-tr="vi" href="${canonical}" hreflang="vi" lang="vi">${LANG_LABEL.vi}</a>` : '';
-  const navHtml = fl ? `<a href="${home}" aria-current="page">${fl.homeLink}</a>` + NAV.slice(1).map(([h], i) => `<a href="${h}">${fl.navMore[i]}</a>`).join('') : NAV.map(([h, l]) => `<a href="${h}"${active === h ? ' aria-current="page"' : ''}>${l}</a>`).join('');
+  const navHtml = fl ? `<a href="${home}" aria-current="page">${fl.homeLink}</a>` + NAV.slice(1).map(([h], i) => `<a href="${h}">${fl.navMore[i]}</a>`).join('') : NAV.map(([h, l]) => `<a href="${h}"${active === h ? ' aria-current="page"' : ''}>${l}</a>`).join('') + `<a class="nav-quiz" href="/tim-can/"${active === '/tim-can/' ? ' aria-current="page"' : ''}>Tìm căn 30 giây</a>`;
   return `<!doctype html>
 <html lang="${fl ? fl.htmlLang : lang}" data-lang="${lang}">
 <head>
@@ -236,7 +237,7 @@ ${fl ? langFoot(fl, home) : `<footer class="foot">
 <nav class="mbar" aria-label="Liên hệ nhanh">
   <a href="tel:${PHONE}">${I.phone}<span>Gọi</span></a>
   <a class="mbar-zalo" href="${ZALO}" rel="nofollow">${I.chat}<span>Nhắn Zalo</span></a>
-  <a href="/#loc" data-find>${I.filter}<span>Tìm căn</span></a>
+  <a href="/tim-can/">${I.search}<span>Tìm căn</span></a>
 </nav>
 `}<script>window.LIVE_URL=${JSON.stringify(LIVE_URL)};</script>
 <script src="/assets/site.js?v=${ASSET_VER}" defer></script>
@@ -271,11 +272,14 @@ const faqLd = faq => ({ '@context': 'https://schema.org', '@type': 'FAQPage', ma
 const faqHtml = (faq, h = 'Câu hỏi thường gặp') => `<section class="faq wrap"><h2>${h}</h2><div class="faq-list">${faq.map(([q, a], i) => `<details${i ? '' : ' open'}><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div></section>`;
 
 // ---------- Thẻ căn ----------
+// "Giá tốt": giá thuê/m² thấp hơn ≥ 8% so với mức giữa của cùng loại căn đang cho thuê (tính lại mỗi lần dựng).
+let PPM_MED = {};
+const goodDeal = x => { const m = PPM_MED[x.type]; if (!x.isRent || !m || !x.price || !x.area) return 0; const d = Math.round((1 - x.price / x.area / m) * 100); return d >= 8 ? d : 0; };
 function card(x, i = 9) {
   const img = x.imgs[0];
   return `<article class="card" data-id="${esc(x.id)}" data-rent="${x.isRent ? 1 : 0}" data-type="${x.type}" data-tower="${x.tower}" data-int="${x.intKey}" data-dir="${esc(x.dir)}" data-price="${x.price}" data-area="${x.area || 0}" data-img="${esc((x.img || [])[0] || '')}" data-new="${score(x)}${x.updated || ''}">
 <a class="card-media" href="${x.url}" tabindex="-1" aria-hidden="true">${img ? `<img src="${im(img, 'w600')}"${fb(img, 'w600')} alt="${esc(x.title)}" loading="${i < 3 ? 'eager' : 'lazy'}" decoding="async" width="600" height="450">` : `<img src="/img/lumi/${fillFor(x.id)}-480.webp" alt="" loading="lazy" decoding="async" width="480" height="360"><span class="fillnote">Ảnh căn đang cập nhật</span>`}
-<span class="tags">${x.real ? '<span class="tag tag-real">Ảnh thật</span>' : x.imgs.length ? '<span class="tag">Ảnh minh hoạ</span>' : '<span class="tag">Ảnh tiện ích</span>'}${x.intKey === 'full' ? '<span class="tag tag-full">Full nội thất</span>' : ''}</span>${x.imgs.length > 1 ? `<span class="count">${I.camera}${x.imgs.length}</span>` : ''}</a>
+<span class="tags">${goodDeal(x) ? `<span class="tag tag-deal" title="Giá/m² thấp hơn ${goodDeal(x)}% so với mức giữa của căn ${esc(x.t.short)} đang cho thuê">Giá tốt</span>` : ''}${x.real ? '<span class="tag tag-real">Ảnh thật</span>' : x.imgs.length ? '<span class="tag">Ảnh minh hoạ</span>' : '<span class="tag">Ảnh tiện ích</span>'}${x.intKey === 'full' ? '<span class="tag tag-full">Full nội thất</span>' : ''}</span>${x.imgs.length > 1 ? `<span class="count">${I.camera}${x.imgs.length}</span>` : ''}</a>
 <button class="save" type="button" data-save="${esc(x.id)}" aria-pressed="false" aria-label="Lưu căn ${esc(x.id)}">${I.heart}</button>
 <div class="card-body">
 <p class="price" data-f="price">${esc(x.priceText)}${!x.isRent && x.price && x.area ? `<small class="ppm"> · ≈ ${tr(x.price / x.area)} tr/m²</small>` : ''}</p>
@@ -427,6 +431,7 @@ function homePage(all, meta) {
   ${types.map(t => { const st = stat(rent.filter(x => x.type === t)); return `<a class="pr" href="/cho-thue/${TYPES[t].slug}/"><span class="pr-t">${cap(TYPES[t].short)}</span><span class="pr-v">${tr(st.min)}–${tr(st.max)}<small> triệu/tháng</small></span><span class="pr-n">${st.n} căn · mức giữa ${tr(st.med)} triệu</span></a>`; }).join('')}
   <a class="pr pr-link" href="/bang-gia-thue-lumi-ha-noi/"><span class="pr-t">Bảng giá thuê ${MONTH_LABEL}</span><span class="pr-v sm">Chi tiết theo tòa, diện tích, nội thất</span><span class="pr-n">Xem bảng giá</span></a>
 </section>
+<section class="wrap quiz-teaser"><a class="qt" href="/tim-can/"><span class="qt-ic" aria-hidden="true">${I.search}</span><span class="qt-txt"><b>Chưa biết chọn căn nào? Tìm căn hợp nhất trong 30 giây</b><span>Trả lời 5 câu: ai ở, ngân sách, nội thất, hướng, điều anh/chị ưu tiên → gợi ý 3 tòa và những căn khớp nhất từ ${rent.length} căn đang trống.</span></span><span class="btn btn-lamp">Bắt đầu</span></a></section>
 <nav class="wrap quick" aria-label="Tìm nhanh">${QUICK()}</nav>
 <section class="listing wrap" id="danh-sach">
   <div class="sec-head"><h2>Căn hộ Lumi đang cho thuê</h2><p>${s.real} căn có ảnh chụp thực tế · ${s.full} căn full nội thất</p></div>
@@ -471,6 +476,41 @@ ${faqHtml(faq)}
     preload: `<link rel="preload" as="image" imagesrcset="${heroSet}" imagesizes="100vw" fetchpriority="high">`,
     jsonld: [ORG, COMPLEX, { '@context': 'https://schema.org', '@type': 'WebSite', name: BRAND, url: SITE + '/', inLanguage: 'vi', potentialAction: { '@type': 'SearchAction', target: `${SITE}/?q={search_term_string}`, 'query-input': 'required name=search_term_string' } }, itemList(rent, 'Căn hộ cho thuê Lumi Hà Nội'), faqLd(faq)],
   });
+}
+
+// ---------- Tìm căn trong 30 giây ----------
+// Dữ liệu gọn cho trình tìm căn chạy ở trình duyệt (assets/tim-can.js): chỉ căn cho thuê đang trống.
+function quizData(rent) {
+  const med = {}; for (const k of Object.keys(TYPES)) { const st = stat(rent.filter(x => x.type === k)); if (st.n) med[k] = { p: st.med, ppm: Math.round(st.ppm) }; }
+  return {
+    at: NOW.toISOString(), med,
+    u: rent.filter(x => x.price > 0).map(x => [x.id, x.url, x.type, x.tower, x.area || 0, x.dir || '', x.intKey || '', x.price, x.imgs[0] ? im(x.imgs[0], 'w600') : `/img/lumi/${fillFor(x.id)}-480.webp`, x.real ? 1 : 0, x.imgs.length]),
+  };
+}
+function quizPage(rent) {
+  const crumbs = [['Trang chủ', '/'], ['Tìm căn trong 30 giây', '/tim-can/']];
+  const bc = breadcrumbs(crumbs);
+  const s = stat(rent);
+  const towers = uniq(rent.map(x => x.tower)).length;
+  const faq = [
+    ['Trình tìm căn chọn căn cho tôi như thế nào?', `Mỗi căn đang cho thuê được chấm điểm theo 5 câu trả lời: loại căn hợp số người ở, giá nằm trong tầm ngân sách, nội thất, hướng ban công và điều anh/chị ưu tiên. Căn khớp nhiều điều kiện được xếp trước; các căn khớp được gộp theo tòa để gợi ý 3 tòa có nhiều lựa chọn nhất.`],
+    ['Giá trên kết quả có phải giá chốt không?', 'Đó là giá chủ nhà đang chào trên bảng hàng. Giá chốt tuỳ thoả thuận về thời hạn thuê và tiền cọc; nhắn Zalo để được xác nhận giá mới nhất trước khi xem nhà.'],
+    ['Dùng trình tìm căn có mất phí không?', 'Không. Anh/chị có thể gửi danh sách căn khớp qua Zalo để được hẹn lịch xem nhà.'],
+    ['Không có căn nào khớp đủ 5 câu thì sao?', 'Kết quả vẫn hiện những căn gần nhất kèm điều kiện chưa khớp. Anh/chị cũng có thể nhắn Zalo để bên em tìm thêm căn chưa đăng lên web.'],
+  ];
+  const body = `<section class="page-hero"><div class="wrap">${bc.html}<h1>Tìm căn hộ Lumi hợp nhất trong 30 giây</h1><p class="lead">Trả lời 5 câu ngắn, hệ thống chấm điểm ${rent.length} căn đang trống ở ${towers} tòa Lumi Hà Nội, gợi ý 3 tòa có nhiều căn khớp nhất kèm giá so với mặt bằng chung và những căn hợp nhất để anh/chị xem ngay.</p></div></section>
+<section class="wrap quiz" id="tim-can" data-zalo="${ZALO}" data-phone="${PHONE}">
+  <noscript><p>Trình tìm căn cần bật JavaScript. Anh/chị có thể <a href="/#danh-sach">xem toàn bộ danh sách căn</a> hoặc nhắn Zalo ${PHONE_FMT}.</p></noscript>
+  <div class="qz-card" hidden></div>
+</section>
+<section class="wrap quiz-how">
+  <h2>Cách trình tìm căn hoạt động</h2>
+  <ol class="qz-steps"><li><b>5 câu hỏi</b><span>Ai ở, ngân sách, nội thất, hướng, điều ưu tiên.</span></li><li><b>Chấm điểm từng căn</b><span>Dữ liệu ${rent.length} căn cho thuê lấy từ bảng hàng, cập nhật ${VN_TIME(NOW)}.</span></li><li><b>Gợi ý 3 tòa + căn hợp nhất</b><span>Kèm giá so với mức giữa của cùng loại căn (${Object.keys(TYPES).filter(k => PPM_MED[k]).map(k => `${TYPES[k].code.toUpperCase()} ≈ ${num(Math.round(PPM_MED[k] / 1000), 0)} nghìn/m²`).join(', ')}).</span></li><li><b>Gửi qua Zalo</b><span>Một chạm gửi danh sách mã căn để hẹn xem nhà.</span></li></ol>
+  <p>Muốn tự lọc? <a href="/#danh-sach">Xem toàn bộ ${rent.length} căn</a> · <a href="/bang-gia-thue-lumi-ha-noi/">Bảng giá thuê ${MONTH_LABEL}</a> · <a href="/cac-toa/">So sánh các tòa</a></p>
+</section>
+${faqHtml(faq)}
+<script src="/assets/tim-can.js?v=${QUIZ_VER}" defer></script>`;
+  return layout({ title: `Tìm căn hộ Lumi Hà Nội hợp nhất trong 30 giây – ${rent.length} căn đang trống`, desc: `Trả lời 5 câu (số người ở, ngân sách, nội thất, hướng, ưu tiên) để được gợi ý tòa và căn hộ Lumi Hà Nội cho thuê hợp nhất, kèm giá so với mặt bằng chung. Miễn phí, gửi qua Zalo ${PHONE_FMT}.`, canonical: '/tim-can/', body, active: '/tim-can/', jsonld: [ORG, bc.ld, faqLd(faq)] });
 }
 
 // ---------- Trang căn ----------
@@ -795,6 +835,7 @@ LOCAL_IMG = IMG.ok;
 const all = cur.map(enrich);
 const goneUnits = gone.map(enrich).filter(g => !all.some(a => a.url === g.url));
 const rent = all.filter(x => x.isRent), sale = all.filter(x => !x.isRent);
+for (const k of Object.keys(TYPES)) { const st = stat(rent.filter(x => x.type === k)); if (st.n >= 5) PPM_MED[k] = st.ppm; }
 
 fs.cpSync('static', OUT, { recursive: true });
 
@@ -898,6 +939,8 @@ for (const lc of FOREIGN) {
   for (const x of rent) { write(langUnitUrl(x, lc).slice(1) + 'index.html', langUnit(x, all, lc)); add(langUnitUrl(x, lc), x.updated || TODAY, '0.5', x.imgs.slice(0, 5)); }
 }
 write('da-luu/index.html', savedPage());
+write('tim-can/index.html', quizPage(rent)); add('/tim-can/', TODAY, '0.8');
+write('data/tim-can.json', JSON.stringify(quizData(rent)));
 write('can-ho/xem/index.html', layout({ title: `Căn hộ Lumi Hà Nội mới cập nhật | ${BRAND}`, desc: 'Căn hộ vừa thêm vào bảng hàng Lumi Hà Nội.', canonical: '/can-ho/xem/', noindex: true, body: `<article class="unit wrap" id="dyn-unit"><p class="u-hint">Đang tải thông tin căn…</p></article>` }));
 
 for (const x of all) { write(x.url.slice(1) + 'index.html', unitPage(x, all)); add(x.url, x.updated || TODAY, x.isRent ? '0.7' : '0.5', x.imgs.slice(0, 5)); }
@@ -928,5 +971,5 @@ write('data/id-url.json', JSON.stringify(Object.fromEntries(all.map(x => [String
 write('data/urls.txt', urls.map(x => SITE + x.u).join('\n') + '\n');
 fs.writeFileSync(path.join(OUT, 'CNAME'), 'canholumi.com\n');
 fs.writeFileSync(path.join(OUT, '.nojekyll'), '');
-fs.writeFileSync(path.join(OUT, 'data-hash.txt'), sha(JSON.stringify(cur) + ASSET_VER + GA_ID + fs.readFileSync('build.mjs', 'utf8') + JSON.stringify(gone.map(g => g.id)) + IMG.sig) + '\n');
+fs.writeFileSync(path.join(OUT, 'data-hash.txt'), sha(JSON.stringify(cur) + ASSET_VER + QUIZ_VER + GA_ID + fs.readFileSync('build.mjs', 'utf8') + JSON.stringify(gone.map(g => g.id)) + IMG.sig) + '\n');
 console.log(`OK: ${all.length} căn (${rent.length} thuê, ${sale.length} bán), ${goneUnits.length} căn đã gỡ lưu trữ, ${pages.length} trang danh sách, ${urls.length} URL trong sitemap`);
