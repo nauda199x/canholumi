@@ -130,6 +130,7 @@ const sortUnits = list => [...list].sort((a, b) => score(b) - score(a) || (b.upd
 // ---------- Khung trang ----------
 const ASSET_VER = sha(fs.readFileSync('static/assets/site.js', 'utf8')).slice(0, 8);
 const QUIZ_VER = sha(fs.readFileSync('static/assets/tim-can.js', 'utf8')).slice(0, 8);
+const KG_VER = sha(fs.readFileSync('static/assets/ky-gui.js', 'utf8')).slice(0, 8);
 const minCss = c => c.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s*\n\s*/g, '').replace(/\s*([{}:;,>])\s*/g, '$1').replace(/;}/g, '}');
 const INLINE_CSS = minCss(fs.readFileSync('static/assets/fonts.css', 'utf8') + fs.readFileSync('static/assets/site.css', 'utf8'));
 const FONT_PRELOAD = ['latin-400', 'vietnamese-400', 'latin-800'].map(f => `<link rel="preload" href="/fonts/bvp-${f}.woff2" as="font" type="font/woff2" crossorigin>`).join('\n');
@@ -484,6 +485,7 @@ function quizData(rent) {
   const med = {}; for (const k of Object.keys(TYPES)) { const st = stat(rent.filter(x => x.type === k)); if (st.n) med[k] = { p: st.med, ppm: Math.round(st.ppm) }; }
   return {
     at: NOW.toISOString(), med,
+    s: sale.filter(x => x.price > 0).map(x => [x.type, x.tower, x.area || 0, x.price]),
     u: rent.filter(x => x.price > 0).map(x => [x.id, x.url, x.type, x.tower, x.area || 0, x.dir || '', x.intKey || '', x.price, x.imgs[0] ? im(x.imgs[0], 'w600') : `/img/lumi/${fillFor(x.id)}-480.webp`, x.real ? 1 : 0, x.imgs.length]),
   };
 }
@@ -702,9 +704,66 @@ function feed(all) {
   const list = [...all].filter(x => x.isRent).sort((a, b) => (b.updated || '').localeCompare(a.updated || '')).slice(0, 50);
   return `<?xml version="1.0" encoding="utf-8"?>\n<feed xmlns="http://www.w3.org/2005/Atom"><title>Căn hộ Lumi Hà Nội cho thuê – mới cập nhật</title><link href="${SITE}/feed.xml" rel="self"/><link href="${SITE}/"/><id>${SITE}/</id><updated>${NOW.toISOString()}</updated><author><name>${BRAND}</name></author>\n${list.map(x => `<entry><title>${esc(x.title)} – ${esc(x.priceText)}</title><link href="${SITE}${x.url}"/><id>${SITE}${x.url}</id><updated>${(x.updated || TODAY)}T00:00:00Z</updated><summary>${esc(`${x.t.short}, ${x.area ? m2(x.area) + ', ' : ''}tòa ${x.tower}${x.dir ? `, hướng ${x.dir}` : ''}${x.interior ? `, ${x.interior.toLowerCase()}` : ''}. Mã ${x.id}.`)}</summary></entry>`).join('\n')}\n</feed>\n`;
 }
-function ownerPage() {
-  const sections = [{ h: '', html: `<ol class="steps-ol"><li><h3>Nhắn Zalo ${PHONE_FMT}</h3><p>Gửi mã căn (tòa, tầng, số căn), diện tích, giá mong muốn và tình trạng nội thất.</p></li><li><h3>Gửi ảnh hoặc video căn</h3><p>Ảnh thật giúp căn được hỏi nhiều hơn. Nếu chưa có, bên em có thể hẹn qua chụp.</p></li><li><h3>Căn lên bảng hàng và website</h3><p>Sau khi xác nhận, căn hiển thị trên canholumi.com với mã riêng, kèm bài đăng nhóm cư dân. Khi cho thuê xong, căn tự gỡ khỏi web.</p></li></ol>` }];
-  return article({ canonical: '/chu-nha-ky-gui/', title: `Ký gửi cho thuê căn hộ Lumi Hà Nội – cho thuê hộ chủ nhà | ${BRAND}`, desc: `Chủ nhà Lumi Hà Nội cần cho thuê căn hộ: ký gửi để bên em đăng tin cho thuê hộ trên bảng hàng, website canholumi.com và nhóm cư dân. Zalo ${PHONE_FMT}.`, h1: 'Ký gửi cho thuê căn hộ Lumi Hà Nội', crumbs: [['Trang chủ', '/'], ['Ký gửi', '/chu-nha-ky-gui/']], lead: 'Căn của anh chị có mặt trên bảng hàng cho đội cộng tác viên, trên website này và trong các bài đăng nhóm cư dân Lumi mỗi ngày.', sections, heroPhoto: 'bien-hieu-lumi-signature', active: '/chu-nha-ky-gui/' });
+// Trang ký gửi (viết lại 12/12/2026): form chủ nhà + định giá tham khảo tức thì từ bảng hàng đang chào.
+// Gửi form: nếu có owner-endpoint.txt (Apps Script Web App) thì lưu vào Sheet; luôn kèm nút gửi Zalo.
+const OWNER_ENDPOINT = fs.existsSync('owner-endpoint.txt') ? fs.readFileSync('owner-endpoint.txt', 'utf8').trim() : '';
+function ownerPage(rent, sale) {
+  const crumbs = [['Trang chủ', '/'], ['Ký gửi', '/chu-nha-ky-gui/']];
+  const bc = breadcrumbs(crumbs);
+  const towers = TOWER_ORDER.filter(t => rent.some(x => x.tower === t) || sale.some(x => x.tower === t));
+  const types = Object.keys(TYPES);
+  const rows = towers.map(t => [`Tòa ${t}`, ...['1PN', '2PN', '3PN'].map(k => { const st = stat(rent.filter(x => x.tower === t && x.type === k && x.price)); return st.n ? `${tr(st.med)} tr <small>(${st.n} căn)</small>` : '–'; })]);
+  const sAll = stat(rent);
+  const faq = [
+    ['Ký gửi căn hộ Lumi ở đây gồm những việc gì?', `Bên em đưa căn lên bảng hàng cho đội cộng tác viên, đăng trên canholumi.com với mã căn riêng (có bản tiếng Anh, Hàn, Trung, Nhật cho khách nước ngoài) và giới thiệu trong các nhóm cư dân Lumi. Khi căn đã cho thuê, căn tự gỡ khỏi web.`],
+    ['Định giá trên trang này tính thế nào?', `Lấy giá đang chào của các căn cùng tòa và cùng loại trên bảng hàng (nếu ít hơn 3 căn thì mở rộng ra cùng phân khu, rồi toàn dự án), quy về giá/m² rồi nhân với diện tích căn của anh/chị. Đây là giá tham khảo; giá chốt còn tuỳ tầng, hướng, nội thất và thời điểm.`],
+    ['Có cần giao chìa khoá không?', 'Không bắt buộc. Anh/chị có thể tự mở cửa theo lịch hẹn xem nhà hoặc gửi chìa cho người dẫn khách – tuỳ anh/chị chọn.'],
+    ['Thông tin căn có bị công khai số căn, số tầng không?', 'Trên web chỉ hiện tòa, loại căn, diện tích, hướng, nội thất và giá; số căn cụ thể chỉ báo cho khách đã hẹn xem nhà.'],
+    ['Bao lâu thì có khách?', `Hiện web có ${rent.length} căn cho thuê, mức giữa ${tr(sAll.med)} triệu/tháng. Căn có ảnh thật và giá sát mặt bằng thường được hỏi nhanh hơn; bên em báo lại qua Zalo khi có khách hỏi hoặc hẹn xem.`],
+  ];
+  const opt = (v, l = v) => `<option value="${esc(v)}">${esc(l)}</option>`;
+  const body = `<section class="page-hero has-photo">${pic(photo('bien-hieu-lumi-signature'), { sizes: '(max-width: 700px) 180px, 100vw', cls: 'ph-bg', eager: true, alt: '' })}<div class="wrap">${bc.html}<h1>Ký gửi cho thuê, bán căn hộ Lumi Hà Nội</h1><p class="lead">Gửi tòa và loại căn – nhận ngay giá tham khảo tính từ ${rent.length} căn đang chào thuê và ${sale.length} căn chào bán trên bảng hàng. Căn ký gửi lên bảng hàng cộng tác viên, website và nhóm cư dân Lumi mỗi ngày.</p><p class="cta-row"><a class="btn btn-lamp" href="#ky-gui-form">Định giá miễn phí</a> <a class="btn btn-ghost" href="${ZALO}" rel="nofollow">${I.chat}Nhắn Zalo ${PHONE_FMT}</a></p></div></section>
+<div class="wrap kg">
+<section class="kg-form-wrap" id="ky-gui-form">
+  <form class="kg-form" id="kg" novalidate data-endpoint="${esc(OWNER_ENDPOINT)}" data-zalo="${ZALO}">
+    <h2>Gửi căn ký gửi</h2>
+    <div class="kg-mode" role="radiogroup" aria-label="Nhu cầu"><label><input type="radio" name="mode" value="thue" checked><span>Cho thuê</span></label><label><input type="radio" name="mode" value="ban"><span>Bán</span></label></div>
+    <div class="kg-grid">
+      <label class="kg-f"><span>Tên anh/chị</span><input name="ten" autocomplete="name" maxlength="60"></label>
+      <label class="kg-f"><span>Số điện thoại / Zalo *</span><input name="sdt" inputmode="tel" autocomplete="tel" required maxlength="15" placeholder="09xx xxx xxx"></label>
+      <label class="kg-f"><span>Tòa *</span><select name="toa" required><option value="">Chọn tòa</option>${TOWER_ORDER.map(t => opt(t, `Tòa ${t} – ${zoneOf(t)?.name || 'Lumi'}`)).join('')}${opt('Khác', 'Tòa khác')}</select></label>
+      <label class="kg-f"><span>Loại căn *</span><select name="loai" required><option value="">Chọn loại căn</option>${types.map(k => opt(k, cap(TYPES[k].short))).join('')}${opt('?', 'Chưa chắc')}</select></label>
+      <label class="kg-f"><span>Diện tích (m²)</span><input name="dt" inputmode="decimal" maxlength="6" placeholder="VD 54"></label>
+      <label class="kg-f"><span>Nội thất</span><select name="nt">${opt('full', 'Full nội thất')}${opt('basic', 'Nội thất cơ bản')}${opt('trong', 'Nhà trống / bàn giao CĐT')}</select></label>
+      <label class="kg-f"><span>Giá mong muốn</span><input name="gia" inputmode="decimal" maxlength="12" placeholder="VD 12 (triệu/tháng) hoặc 5,2 (tỷ)"></label>
+      <label class="kg-f"><span>Trống từ ngày</span><input name="trong" maxlength="20" placeholder="VD ngay, 15/1"></label>
+      <label class="kg-f kg-full"><span>Ghi chú (tầng, hướng, ảnh/video, giờ xem nhà…)</span><textarea name="note" rows="2" maxlength="400"></textarea></label>
+    </div>
+    <div class="kg-est" aria-live="polite" hidden></div>
+    <button class="btn btn-lamp kg-submit" type="submit">Định giá miễn phí &amp; gửi căn</button>
+    <p class="kg-consent">Thông tin chỉ dùng để liên hệ về căn ký gửi; anh/chị có thể yêu cầu xoá bất kỳ lúc nào qua Zalo ${PHONE_FMT}.</p>
+    <div class="kg-done" hidden></div>
+  </form>
+  <aside class="kg-side">
+    <h3>Anh/chị nhận được gì</h3>
+    <ul class="ticks"><li>${I.check}Giá tham khảo tức thì theo đúng tòa, loại căn, diện tích</li><li>${I.check}Căn lên bảng hàng cho đội cộng tác viên</li><li>${I.check}Trang riêng trên canholumi.com, có bản tiếng Anh, Hàn, Trung, Nhật</li><li>${I.check}Giới thiệu trong các nhóm cư dân Lumi</li><li>${I.check}Báo lại qua Zalo khi có khách hỏi, hẹn xem</li><li>${I.check}Căn cho thuê xong tự gỡ khỏi web</li></ul>
+    <p class="muted">Hoặc nhắn thẳng Zalo <a href="${ZALO}" rel="nofollow">${PHONE_FMT}</a>: gửi tòa, loại căn, diện tích, giá mong muốn và ảnh căn.</p>
+  </aside>
+</section>
+<section class="kg-sec">
+  <h2>Giá thuê đang chào theo tòa (mức giữa)</h2>
+  <p>Số liệu từ ${rent.length} căn cho thuê trên bảng hàng, cập nhật ${VN_TIME(NOW)}. Dùng để đặt giá sát thị trường – căn giá sát mặt bằng thường có khách nhanh hơn.</p>
+  ${priceTable(rows, ['Tòa', '1 phòng ngủ', '2 phòng ngủ', '3 phòng ngủ'])}
+  <p class="muted">Giá chào của chủ nhà, chưa phải giá chốt. <a href="/bang-gia-thue-lumi-ha-noi/">Xem bảng giá chi tiết theo diện tích, nội thất</a>.</p>
+</section>
+<section class="kg-sec">
+  <h2>Quy trình ký gửi</h2>
+  <ol class="qz-steps kg-steps"><li><b>Gửi thông tin căn</b><span>Qua form trên hoặc Zalo: tòa, loại căn, diện tích, nội thất, giá mong muốn.</span></li><li><b>Thống nhất giá</b><span>Đối chiếu giá đang chào của căn cùng tòa, cùng loại; anh/chị quyết định giá.</span></li><li><b>Ảnh và đăng tin</b><span>Gửi ảnh/video hoặc hẹn chụp; căn lên bảng hàng, website và nhóm cư dân.</span></li><li><b>Dẫn khách, chốt hợp đồng</b><span>Báo lịch xem qua Zalo; anh/chị đồng ý khách trước khi ký.</span></li></ol>
+</section>
+</div>
+${faqHtml(faq, 'Hỏi đáp cho chủ nhà')}
+<script src="/assets/ky-gui.js?v=${KG_VER}" defer></script>`;
+  return layout({ title: `Ký gửi cho thuê, bán căn hộ Lumi Hà Nội – định giá miễn phí`, desc: `Chủ nhà Lumi Hà Nội: gửi tòa, loại căn để nhận giá tham khảo tức thì từ ${rent.length} căn đang chào thuê; ký gửi lên bảng hàng, canholumi.com và nhóm cư dân. Zalo ${PHONE_FMT}.`, canonical: '/chu-nha-ky-gui/', body, active: '/chu-nha-ky-gui/', ogImage: `${SITE}/img/lumi/bien-hieu-lumi-signature.jpg`, jsonld: [ORG, bc.ld, faqLd(faq)] });
 }
 function towersIndex(rent) {
   const by = {}; for (const x of rent) (by[x.tower] ||= []).push(x);
@@ -929,7 +988,7 @@ write('cac-toa/index.html', towersIndex(rent)); add('/cac-toa/', TODAY, '0.7');
 write('bang-gia-thue-lumi-ha-noi/index.html', pricePage(all)); add('/bang-gia-thue-lumi-ha-noi/', TODAY, '0.9');
 write('kinh-nghiem-thue-can-ho-lumi/index.html', guidePage(all)); add('/kinh-nghiem-thue-can-ho-lumi/', TODAY, '0.7');
 write('tien-ich-lumi-ha-noi/index.html', amenityPage()); add('/tien-ich-lumi-ha-noi/', TODAY, '0.7', PHOTOS.map(p => `${SITE}/img/lumi/${p.f}.jpg`));
-write('chu-nha-ky-gui/index.html', ownerPage()); add('/chu-nha-ky-gui/', TODAY, '0.5');
+write('chu-nha-ky-gui/index.html', ownerPage(rent, sale)); add('/chu-nha-ky-gui/', TODAY, '0.5');
 write('xung-quanh-lumi-ha-noi/index.html', areaPage()); add('/xung-quanh-lumi-ha-noi/', TODAY, '0.7');
 write('so-sanh-can-1pn-2pn-3pn-lumi/index.html', comparePage(all)); add('/so-sanh-can-1pn-2pn-3pn-lumi/', TODAY, '0.7');
 write('lien-he/index.html', contactPage()); add('/lien-he/', TODAY, '0.5');
@@ -971,5 +1030,5 @@ write('data/id-url.json', JSON.stringify(Object.fromEntries(all.map(x => [String
 write('data/urls.txt', urls.map(x => SITE + x.u).join('\n') + '\n');
 fs.writeFileSync(path.join(OUT, 'CNAME'), 'canholumi.com\n');
 fs.writeFileSync(path.join(OUT, '.nojekyll'), '');
-fs.writeFileSync(path.join(OUT, 'data-hash.txt'), sha(JSON.stringify(cur) + ASSET_VER + QUIZ_VER + GA_ID + fs.readFileSync('build.mjs', 'utf8') + JSON.stringify(gone.map(g => g.id)) + IMG.sig) + '\n');
+fs.writeFileSync(path.join(OUT, 'data-hash.txt'), sha(JSON.stringify(cur) + ASSET_VER + QUIZ_VER + KG_VER + GA_ID + fs.readFileSync('build.mjs', 'utf8') + JSON.stringify(gone.map(g => g.id)) + IMG.sig) + '\n');
 console.log(`OK: ${all.length} căn (${rent.length} thuê, ${sale.length} bán), ${goneUnits.length} căn đã gỡ lưu trữ, ${pages.length} trang danh sách, ${urls.length} URL trong sitemap`);
