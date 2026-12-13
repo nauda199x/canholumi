@@ -242,7 +242,7 @@
     box.innerHTML = pills.map(([g, l]) => `<button type="button" data-clear="${g}" aria-label="Bỏ lọc ${esc(l)}">${esc(l)}<span aria-hidden="true">×</span></button>`).join('') + (pills.length > 1 ? '<button type="button" class="clr-all" data-clear="*">Xoá hết</button>' : '');
     const hint = $('[data-hint]'), h = hintTxt(st.p);
     if (hint) { hint.hidden = !h.length; hint.innerHTML = h.length ? `Hiểu là: <b>${h.map(esc).join(' · ')}</b>` : ''; }
-    const fn = form.querySelector('.f-n'), k = ['tower', 'dt', 'int', 'dir'].filter(g => form.elements[g] && form.elements[g].value).length;
+    const fn = form.querySelector('.f-n'), k = ['gia', 'tower', 'dt', 'dir'].filter(g => form.elements[g] && form.elements[g].value).length;
     if (fn) { fn.hidden = !k; fn.textContent = k; }
   }
   // Không có căn: gợi ý bỏ bớt điều kiện nào thì có căn
@@ -314,7 +314,7 @@
         const el = form.elements[k]; if (!el) continue; any = true;
         if (el instanceof RadioNodeList) { for (const r of el) r.checked = r.value === v; } else el.value = v;
       }
-      if (['tower', 'dt', 'int', 'dir'].some(g => params.get(g))) setOpen(true);
+      if (['gia', 'tower', 'dt', 'dir'].some(g => params.get(g))) setOpen(true);
       document.addEventListener('change', e => { if (e.target.form === form || e.target.getAttribute('form') === 'loc') { pg = 1; apply(true); } });
       if (tg) tg.addEventListener('click', () => setOpen(!form.classList.contains('open')));
       // Bấm lại chip đang chọn để bỏ chọn (thay cho nút "Tất cả")

@@ -303,19 +303,20 @@ function filters(list, { noTower = false, noType = false, sale = false, hero = f
     if (live.length < 2) return '';
     return `<fieldset class="f-row" data-g="${name}"><legend class="f-label">${legend}</legend><div class="chips">${[['', 'Tất cả'], ...live].map(([v, l, n, s], i) => `<label${i ? '' : ' class="all"'}><input type="radio" name="${name}" value="${v}"${i ? '' : ' checked'}><span>${s ? `<b class="lg">${l}</b><b class="sm">${s}</b>` : l}${n === undefined ? '' : `<i class="c">${n}</i>`}</span></label>`).join('')}</div></fieldset>`;
   };
-  const typeG = noType ? '' : group('type', 'Loại căn', Object.keys(TYPES).map(t => [t, TYPES[t].short, cnt(x => x.type === t), /^\dPN$/.test(t) ? t : TYPES[t].short]));
+  const typeG = noType ? '' : group('type', 'Loại căn', Object.keys(TYPES).map(t => [t, TYPES[t].short, cnt(x => x.type === t), /^\dPN$/.test(t) ? `${t[0]}P. Ngủ` : TYPES[t].short]));
   const giaG = group('gia', 'Ngân sách', (sale ? BUDGET_SALE : BUDGET_RENT).map(([a, b, l, s]) => [`${a}-${b}`, l, cnt(x => x.price > a && x.price <= b), s]));
   const towerG = noTower ? '' : group('tower', 'Tòa', TOWER_ORDER.map(t => [t, t, cnt(x => x.tower === t)]));
   const dtG = group('dt', 'Diện tích', AREA_BANDS.map(([a, b, l, s]) => [`${a}-${b}`, l, cnt(x => x.area >= a && x.area < b), s]));
   const intG = group('int', 'Nội thất', [['full', 'Full nội thất', cnt(x => x.intKey === 'full'), 'Full đồ'], ['basic', 'Cơ bản', cnt(x => x.intKey === 'basic')]]);
   const dirG = group('dir', 'Hướng', DIRS.map(d => [d, d, cnt(x => x.dir === d)]));
-  const more = towerG + dtG + intG + dirG;
+  // Thứ tự: loại phòng → nội thất (hiện sẵn); giá, tòa, diện tích, hướng nằm trong "Lọc thêm".
+  const more = giaG + towerG + dtG + dirG;
   const ex = sale ? '2PN S3 dưới 6 tỷ' : '2PN S3 full dưới 12tr';
   return `<form class="filters${hero ? ' f-hero' : ''}" id="loc" role="search" aria-label="Lọc căn hộ" action="${hero ? '/#danh-sach' : '#danh-sach'}" method="get">
 <label class="f-q"><span class="sr">Gõ nhu cầu hoặc mã căn</span>${I.search}<input type="search" name="q" placeholder="Gõ: ${esc(ex)}" autocomplete="off" enterkeyhint="search"></label>
 <p class="f-hint" data-hint hidden></p>
-${typeG}${giaG}
-${more ? `<button type="button" class="f-toggle" aria-expanded="false" aria-controls="f-more"><span>Lọc thêm: ${[towerG && 'tòa', dtG && 'diện tích', intG && 'nội thất', dirG && 'hướng'].filter(Boolean).join(', ')}</span><b class="f-n" hidden></b><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+${typeG}${intG}
+${more ? `<button type="button" class="f-toggle" aria-expanded="false" aria-controls="f-more"><span>Lọc thêm: ${[giaG && 'giá', towerG && 'tòa', dtG && 'diện tích', dirG && 'hướng'].filter(Boolean).join(', ')}</span><b class="f-n" hidden></b><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
 <div class="f-more" id="f-more">${more}</div>` : ''}
 <button type="submit" class="btn btn-lamp f-go">Xem <b data-go>${list.length}</b> căn</button>
 </form>`;
