@@ -3,10 +3,16 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      chain:
+        description: 'Lượt tự hẹn (1) — không cần nhập'
+        required: false
+        default: '0'
   schedule:
     - cron: '*/5 * * * *'   # dựng lại trang tĩnh 5 phút/lần; trình duyệt khách tự cập nhật mỗi phút
 permissions:
   contents: write
+  actions: write   # để tự hẹn lượt dựng tiếp theo
 concurrency:
   group: deploy
   cancel-in-progress: false
@@ -14,6 +20,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      - name: Ghi giờ bắt đầu
+        run: echo "START=$(date +%s)" >> $GITHUB_ENV
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -44,7 +52,7 @@ jobs:
           old=$(curl -sf https://canholumi.com/data-hash.txt || true)
           new=$(cat dist/data-hash.txt)
           curl -sf https://canholumi.com/data/urls.txt -o old-urls.txt || : > old-urls.txt
-          if [ "${{ github.event_name }}" != "schedule" ] || [ "$old" != "$new" ]; then echo "deploy=1" >> $GITHUB_OUTPUT; else echo "Không đổi, bỏ qua"; fi
+          if { [ "${{ github.event_name }}" != "schedule" ] && [ "${{ inputs.chain }}" != "1" ]; } || [ "$old" != "$new" ]; then echo "deploy=1" >> $GITHUB_OUTPUT; else echo "Không đổi, bỏ qua"; fi
       - name: Đẩy lên nhánh gh-pages
         if: steps.diff.outputs.deploy == '1'
         run: |
@@ -67,3 +75,14 @@ jobs:
           key=$(cat indexnow.key)
           python3 -c "import json,sys;u=[l.strip() for l in open('new-urls.txt') if l.strip()][:9000];print(json.dumps({'host':'canholumi.com','key':'$key','keyLocation':'https://canholumi.com/$key.txt','urlList':u}))" > payload.json
           curl -s -o /dev/null -w "IndexNow HTTP %{http_code}\n" -H 'Content-Type: application/json' --data @payload.json https://api.indexnow.org/indexnow
+      # Lịch cron 5 phút của GitHub thực tế chỉ chạy 1–2 lần/ngày, nên mỗi lượt tự hẹn lượt sau (~15 phút).
+      # Nhiều lượt chờ cùng lúc sẽ tự gộp làm một (concurrency: deploy). Muốn tắt: đặt biến repo NO_CHAIN=1.
+      - name: Hẹn lượt dựng tiếp theo
+        if: always() && vars.NO_CHAIN != '1'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          el=$(( $(date +%s) - START )); w=$(( 890 - el ))
+          [ "$w" -gt 0 ] && sleep "$w"
+          gh workflow run build.yml -R "$GITHUB_REPOSITORY" --ref main -f chain=1

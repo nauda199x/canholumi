@@ -630,3 +630,4 @@ html:not(.is-tr) .nav .langs .lg-vi{display:none}
 .kg-sec .tbl small{color:var(--ink-3);font-weight:400}
 @media(max-width:860px){.kg-form-wrap{grid-template-columns:1fr}.kg-side{position:static}}
 @media(max-width:560px){.kg-grid{grid-template-columns:1fr}}
+.gal-live{display:contents}

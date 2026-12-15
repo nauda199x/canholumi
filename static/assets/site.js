@@ -119,15 +119,15 @@
   });
 
   // ---------- Thư viện ảnh ----------
-  const lb = $('dialog.lb');
-  if (lb) {
+  function initLb(lb) {
+    if (!lb) return;
     const track = $('.lb-track', lb), figs = $$('figure', lb);
     const load = i => { const im = figs[i]?.querySelector('img'); if (im && !im.src) im.src = im.dataset.src; };
     const prev = $('.lb-p', lb), next = $('.lb-n', lb);
     const cur = () => Math.round(track.scrollLeft / (track.clientWidth || 1));
     const mark = () => { const i = cur(); prev.disabled = i <= 0; next.disabled = i >= figs.length - 1; load(i); load(i + 1); load(i - 1); };
     const go = i => { i = Math.max(0, Math.min(figs.length - 1, i)); load(i); load(i + 1); load(i - 1); track.scrollTo({ left: i * track.clientWidth, behavior: 'smooth' }); };
-    $$('[data-open]').forEach(b => b.addEventListener('click', () => {
+    $$('[data-open]', lb.parentNode).forEach(b => b.addEventListener('click', () => {
       const i = +b.dataset.open; document.documentElement.classList.add('lb-open'); lb.showModal(); load(i); load(i + 1);
       requestAnimationFrame(() => { track.scrollLeft = i * track.clientWidth; mark(); });
     }));
@@ -142,6 +142,7 @@
     let keep = 0; window.addEventListener('resize', () => { if (!lb.open) return; keep = keep || cur(); requestAnimationFrame(() => { track.scrollLeft = keep * track.clientWidth; keep = 0; }); });
     lb.addEventListener('keydown', e => { if (e.key === 'ArrowRight') { e.preventDefault(); go(cur() + 1); } if (e.key === 'ArrowLeft') { e.preventDefault(); go(cur() - 1); } });
   }
+  initLb($('dialog.lb'));
 
   // ---------- Bộ lọc thông minh (1 bộ lọc duy nhất) + phân trang ----------
   const form = $('#loc'), grid = $('#ds');
@@ -392,11 +393,34 @@
       }
       const cnt = [...units.values()].filter(u => u.isRent).length;
       $$('[data-count="rent"]').forEach(e => { e.textContent = `${cnt} căn`; });
-      if (unitEl) { const u = units.get(unitEl.dataset.unit); const g = $('.u-gone', unitEl); if (g) g.hidden = !!u; if (u) unitEl.querySelectorAll('[data-f="price"]').forEach(p => { if (p.textContent !== u.priceText) { p.textContent = u.priceText; p.classList.add('changed'); } }); }
+      if (unitEl) { const u = units.get(unitEl.dataset.unit); const g = $('.u-gone', unitEl); if (g) g.hidden = !!u; if (u) { unitEl.querySelectorAll('[data-f="price"]').forEach(p => { if (p.textContent !== u.priceText) { p.textContent = u.priceText; p.classList.add('changed'); } }); hydrateUnit(u); } }
       if (dyn && !dyn.dataset.done) renderDyn(units);
       const when = new Date(d.generatedAt || Date.now()).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' });
       $$('[data-live="time"]').forEach(e => { e.textContent = when; });
     } catch { /* lỗi mạng: giữ nguyên dữ liệu tĩnh */ } finally { busy = false; }
+  }
+  // Trang chi tiết là trang dựng sẵn: nếu bảng hàng vừa đổi ảnh / ngày cập nhật thì thay ngay theo dữ liệu trực tiếp.
+  function hydrateUnit(u) {
+    const ymd = d => d ? d.split('-').reverse().join('/') : '';
+    const dt = ymd(u.updated);
+    if (dt) {
+      const sub = $('.u-sub', unitEl); if (sub && !sub.innerHTML.includes(dt)) sub.innerHTML = sub.innerHTML.replace(/cập nhật \d{2}\/\d{2}\/\d{4}/, 'cập nhật ' + dt);
+      $$('.u-facts > div', unitEl).forEach(r => { const k = $('dt', r), v = $('dd', r); if (k && v && k.textContent === 'Cập nhật') v.textContent = dt; });
+    }
+    if (!u.imgs.length) return;
+    const gal = $('.gal', unitEl); if (!gal) return;
+    const first = (/\/img\/can\/([\w-]+)-w/.exec(($('img', gal) || {}).getAttribute?.('src') || '') || [])[1] || '';
+    const nNow = $$('dialog.lb figure', unitEl).length;
+    if (!gal.classList.contains('gal-empty') && first === u.img0 && nNow === u.imgs.length) return;
+    const n = u.imgs.length, title = ($('h1', unitEl) || {}).textContent || u.id;
+    const note = gal.nextElementSibling && gal.nextElementSibling.classList.contains('g-note') ? gal.nextElementSibling : null;
+    const oldLb = $('dialog.lb', unitEl);
+    const html = `<div class="gal gal-${Math.min(n, 5)}">${u.imgs.slice(0, 5).map((s, i) => `<button type="button" class="gal-i" data-open="${i}" aria-label="Xem ảnh ${i + 1} trên ${n}"><img src="${s}"${fb(s, 'w1280')} alt="${esc(title)} – ảnh ${i + 1}" decoding="async" width="1280" height="960">${i === 4 && n > 5 ? `<span class="gal-more">+${n - 5} ảnh</span>` : ''}</button>`).join('')}</div>
+<p class="g-note">${u.real ? `${n} ảnh chụp thực tế căn ${esc(u.id)}. Bấm vào ảnh để xem cỡ lớn.` : 'Ảnh minh hoạ căn cùng loại, cùng kiểu nội thất. Nhắn Zalo để nhận ảnh, video thực tế của căn này.'}</p>
+<dialog class="lb" aria-label="Thư viện ảnh"><div class="lb-track">${u.imgs.map((s, i) => `<figure><img data-src="${s}"${fb(s, 'w1600')} alt="${esc(title)} – ảnh ${i + 1}"><figcaption>${i + 1}/${n}</figcaption></figure>`).join('')}</div><button type="button" class="lb-x" aria-label="Đóng">×</button><button type="button" class="lb-p" aria-label="Ảnh trước">‹</button><button type="button" class="lb-n" aria-label="Ảnh sau">›</button></dialog>`;
+    const box = document.createElement('div'); box.className = 'gal-live'; box.innerHTML = html;
+    gal.replaceWith(box); if (note) note.remove(); if (oldLb) oldLb.remove();
+    initLb($('dialog.lb', box));
   }
   function renderDyn(units) {
     const id = new URLSearchParams(location.search).get('id');
