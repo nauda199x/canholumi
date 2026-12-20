@@ -68,6 +68,7 @@ const BANDS = [
   { slug: 'gia-tren-15-trieu', label: 'trên 15 triệu', min: 15000001, max: 1e12 },
 ];
 const MIN_PAGE = 3; // tối thiểu 3 căn mới tạo trang danh sách (tránh trang mỏng)
+const MIN_COMBO = 5; // trang ghép 2 bộ lọc (tòa + loại, loại + nội thất) trùng nhiều với trang cha → cần ≥5 căn
 
 // ---------- Dữ liệu ----------
 async function fetchJson(url) {
@@ -188,7 +189,7 @@ function layout({ title: rawTitle, desc, canonical, body, jsonld = [], ogImage, 
 <meta name="description" content="${esc(D(desc))}">
 <link rel="canonical" href="${SITE}${canonical}">
 <meta name="robots" content="${noindex ? 'noindex, follow' : 'index, follow, max-image-preview:large, max-snippet:-1'}">
-${alt ? alt.map(([l, u]) => `<link rel="alternate" hreflang="${l}" href="${SITE}${u}">`).join('\n') : ''}
+${alt && !noindex ? alt.filter(([, u]) => !isNoindexLangUnit(u)).map(([l, u]) => `<link rel="alternate" hreflang="${l}" href="${SITE}${u}">`).join('\n') : ''}
 <meta property="og:type" content="website">
 <meta property="og:locale" content="${OG_LOCALE[lang] || 'vi_VN'}">
 <meta property="og:site_name" content="${BRAND}">
@@ -247,14 +248,40 @@ ${fl ? langFoot(fl, home) : `<footer class="foot">
 }
 
 const LUMI_ADDR = { '@type': 'PostalAddress', streetAddress: 'Ô C3-CH01-1, Khu đô thị mới Tây Mỗ – Đại Mỗ, Đại lộ Thăng Long', addressLocality: 'Phường Tây Mỗ', addressRegion: 'Hà Nội', addressCountry: 'VN' };
+// Người phụ trách nội dung (E-E-A-T): cư dân thật ở Lumi, có tên, số điện thoại, trang giới thiệu.
+const AUTHOR = { name: 'Trung Đức', home: 'tòa S2 Lumi Hà Nội', url: '/gioi-thieu/' };
+const PERSON_ID = SITE + '/gioi-thieu/#trung-duc';
 const ORG = {
-  '@context': 'https://schema.org', '@type': 'RealEstateAgent', '@id': SITE + '/#agent', name: BRAND, url: SITE + '/',
+  '@context': 'https://schema.org', '@type': 'RealEstateAgent', '@id': SITE + '/#agent', name: BRAND, alternateName: 'canholumi.com', url: SITE + '/',
+  description: 'Trang cho thuê, mua bán căn hộ Lumi Hà Nội do Trung Đức – cư dân tòa S2 Lumi – phụ trách. Dữ liệu lấy từ bảng hàng, tự cập nhật.',
+  founder: { '@id': PERSON_ID }, employee: { '@id': PERSON_ID },
   logo: SITE + '/img/icon-512.png', image: SITE + '/img/og-canholumi.jpg', telephone: PHONE_INTL,
   address: LUMI_ADDR, hasMap: 'https://www.google.com/maps/search/?api=1&query=Lumi+Hanoi+CapitaLand', knowsLanguage: ['vi', 'en'],
   areaServed: ['Lumi Hà Nội', 'Phường Tây Mỗ', 'Đại Mỗ', 'Nam Từ Liêm', 'Hà Nội'].map(n => ({ '@type': 'Place', name: n })),
   contactPoint: { '@type': 'ContactPoint', telephone: PHONE_INTL, contactType: 'customer service', areaServed: 'VN', availableLanguage: ['Vietnamese', 'English'] },
   sameAs: ['https://www.facebook.com/profile.php?id=61596073111809'],
 };
+const PERSON = {
+  '@context': 'https://schema.org', '@type': 'Person', '@id': PERSON_ID, name: AUTHOR.name, url: SITE + AUTHOR.url,
+  jobTitle: 'Phụ trách nội dung canholumi.com', telephone: PHONE_INTL, worksFor: { '@id': SITE + '/#agent' },
+  homeLocation: { '@type': 'Residence', name: 'Tòa S2, Lumi Signature – Lumi Hà Nội', address: LUMI_ADDR },
+  knowsAbout: ['Căn hộ Lumi Hà Nội', 'Thuê căn hộ Lumi Signature', 'Giá thuê căn hộ Tây Mỗ, Nam Từ Liêm'], knowsLanguage: ['vi'],
+};
+// Ô "người phụ trách" hiện ở cuối bài viết và trang căn.
+function authorBox(note) {
+  return `<aside class="by-box" aria-label="Người phụ trách nội dung"><span class="by-ava" aria-hidden="true">TĐ</span><div><p class="by-name">Phụ trách nội dung: <a href="${AUTHOR.url}">${AUTHOR.name}</a></p><p class="by-role">Cư dân ${AUTHOR.home}. ${note} Thấy sai giá hoặc căn đã cho thuê? Báo qua <a href="${ZALO}" rel="nofollow">Zalo ${PHONE_FMT}</a>.</p></div></aside>`;
+}
+// Ngày sửa nội dung thật: chỉ đổi khi nội dung bài đổi (so với lần dựng trước, lưu ở /data/modified.json),
+// không lấy giờ dựng web (dựng 15 phút/lần → Google coi là ngày cập nhật ảo).
+let MOD_PREV = {};
+const MOD_NEXT = {};
+function modDate(key, content) {
+  const h = sha(content.replaceAll(DATE_LABEL, '').replaceAll(MONTH_LABEL, '')).slice(0, 16);
+  const p = MOD_PREV[key];
+  MOD_NEXT[key] = p && p.h === h && p.d ? p : { h, d: NOW.toISOString() };
+  return MOD_NEXT[key].d;
+}
+const vnDate = iso => { const d = new Date(new Date(iso).getTime() + 7 * 3600e3); return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`; };
 const COMPLEX = {
   '@context': 'https://schema.org', '@type': 'ApartmentComplex', '@id': SITE + '/#lumi', name: 'Lumi Hà Nội (Lumi Hanoi)',
   description: 'Dự án căn hộ của CapitaLand Development sát Đại lộ Thăng Long, phía Tây Hà Nội.',
@@ -476,7 +503,7 @@ ${faqHtml(faq)}
     desc: `Thuê căn hộ Lumi Hà Nội (CapitaLand, Tây Mỗ): ${rent.length} căn 1PN, 2PN, 3PN đang trống, từ ${tr(s.min)} triệu/tháng, giá rõ ràng, tự cập nhật. Zalo ${PHONE_FMT}.`,
     canonical: '/', body, active: '/', alt: HOME_ALT,
     preload: `<link rel="preload" as="image" imagesrcset="${heroSet}" imagesizes="100vw" fetchpriority="high">`,
-    jsonld: [ORG, COMPLEX, { '@context': 'https://schema.org', '@type': 'WebSite', name: BRAND, url: SITE + '/', inLanguage: 'vi', potentialAction: { '@type': 'SearchAction', target: `${SITE}/?q={search_term_string}`, 'query-input': 'required name=search_term_string' } }, itemList(rent, 'Căn hộ cho thuê Lumi Hà Nội'), faqLd(faq)],
+    jsonld: [ORG, COMPLEX, { '@context': 'https://schema.org', '@type': 'WebSite', name: BRAND, url: SITE + '/', inLanguage: 'vi', publisher: { '@id': SITE + '/#agent' }, potentialAction: { '@type': 'SearchAction', target: `${SITE}/?q={search_term_string}`, 'query-input': 'required name=search_term_string' } }, itemList(rent, 'Căn hộ cho thuê Lumi Hà Nội'), faqLd(faq)],
   });
 }
 
@@ -544,7 +571,7 @@ function unitPage(x, all) {
     const parts = [];
     if (sameTT.length > 1) {
       const st = stat(sameTT);
-      const link = sameTT.length >= MIN_PAGE ? `/cho-thue/toa-${x.tower.toLowerCase()}/${x.t.slug}/` : `/cho-thue/toa-${x.tower.toLowerCase()}/`;
+      const link = sameTT.length >= MIN_COMBO ? `/cho-thue/toa-${x.tower.toLowerCase()}/${x.t.slug}/` : `/cho-thue/toa-${x.tower.toLowerCase()}/`;
       parts.push(`Tòa ${x.tower} hiện có <a href="${link}">${sameTT.length} căn ${esc(x.t.short)}</a> đang cho thuê, giá từ ${tr(st.min)} đến ${tr(st.max)} triệu/tháng.`);
     } else parts.push(`Đây là căn ${esc(x.t.short)} duy nhất của tòa ${x.tower} đang có trên bảng hàng. <a href="/cho-thue/toa-${x.tower.toLowerCase()}/">Xem các căn khác tòa ${x.tower}</a>.`);
     if (sameDir > 1) parts.push(`Toàn dự án có ${sameDir} căn cho thuê cùng hướng ban công ${esc(x.dir)}.`);
@@ -570,6 +597,7 @@ function unitPage(x, all) {
       <section><h2>Mô tả</h2><p>${esc(descr)}</p></section>
       ${pos !== null ? `<section><h2>Giá so với các căn ${esc(x.t.short)} khác</h2><div class="pbar"><div class="pbar-track"><span class="pbar-med" style="left:${((ps.med - ps.min) / (ps.max - ps.min) * 100).toFixed(1)}%"></span><span class="pbar-me" style="left:${pos.toFixed(1)}%"><b>Căn này</b></span></div><div class="pbar-lbl"><span>${tr(ps.min)} tr</span><span>Mức giữa ${tr(ps.med)} tr</span><span>${tr(ps.max)} tr</span></div></div><p class="muted">So với ${ps.n} căn ${x.t.short} đang ${x.isRent ? 'cho thuê' : 'bán'} trên bảng hàng.</p></section>` : ''}
       ${towerCtx}
+      ${authorBox(`Thông tin căn lấy từ bảng hàng${dt ? `, cập nhật ${dt}` : ''}${x.real ? '; ảnh trên bảng hàng được đánh dấu là ảnh thật của căn' : ''}.`)}
       <section><h2>Vị trí tòa ${x.tower}</h2><p>Tòa ${x.tower} thuộc dự án Lumi Hanoi, mặt Đại lộ Thăng Long, phường Tây Mỗ. <a href="/xung-quanh-lumi-ha-noi/">Xem đường đi, chợ, trường học quanh Lumi</a>.</p>${mapFacade()}</section>
       <section><h2>Tiện ích nội khu</h2><div class="u-amen">${[['ho-boi-ngoai-troi-lumi-signature', 'Hồ bơi ngoài trời'], ['phong-gym-lumi-ha-noi', 'Phòng gym'], ['khu-vui-choi-tre-em-lumi', 'Khu trẻ em'], ['sanh-lounge-lumi-ha-noi', 'Sảnh lounge']].map(([f, c]) => `<figure>${pic(photo(f), { sizes: '(max-width: 700px) 50vw, 15vw' })}<figcaption>${c}</figcaption></figure>`).join('')}</div><p><a href="/tien-ich-lumi-ha-noi/">Xem tất cả tiện ích Lumi Hà Nội</a></p></section>
     </div>
@@ -597,14 +625,16 @@ ${similar.length ? `<section class="listing wrap"><h2>Căn ${esc(x.t.short)} tư
 function article({ canonical, title, desc, h1, crumbs, lead, sections, heroPhoto, faq = [], active = '' }) {
   const bc = breadcrumbs(crumbs);
   const hp = photo(heroPhoto);
+  const mod = modDate(canonical, h1 + lead + JSON.stringify(sections) + JSON.stringify(faq));
   const toc = sections.map((s, i) => s.h ? `<li><a href="#m${i}">${esc(s.h)}</a></li>` : '').join('');
-  const body = `<section class="page-hero has-photo">${pic(hp, { sizes: '(max-width: 700px) 180px, 100vw', cls: 'ph-bg', eager: true, alt: '' })}<div class="wrap">${bc.html}<h1>${esc(h1)}</h1><p class="lead">${lead}</p><p class="byline">Cập nhật ${DATE_LABEL} · ${BRAND}</p></div></section>
+  const body = `<section class="page-hero has-photo">${pic(hp, { sizes: '(max-width: 700px) 180px, 100vw', cls: 'ph-bg', eager: true, alt: '' })}<div class="wrap">${bc.html}<h1>${esc(h1)}</h1><p class="lead">${lead}</p><p class="byline">Cập nhật ${vnDate(mod)} · Viết bởi <a href="${AUTHOR.url}">${AUTHOR.name}</a>, cư dân ${AUTHOR.home}</p></div></section>
 <div class="wrap art">
   ${toc ? `<nav class="toc" aria-label="Mục lục"><p>Nội dung</p><ol>${toc}</ol></nav>` : '<div></div>'}
   <div class="art-body">${sections.map((s, i) => `<section${s.h ? ` id="m${i}"` : ''}>${s.h ? `<h2>${esc(s.h)}</h2>` : ''}${s.html}</section>`).join('')}
+  ${authorBox(`Số liệu trong bài tính từ bảng hàng căn hộ Lumi, tự cập nhật khi bảng hàng thay đổi.`)}
   <aside class="art-cta"><p><b>Tìm được căn ưng ý?</b> Gửi mã căn qua Zalo để được báo giá mới nhất và hẹn xem nhà.</p><a class="btn btn-zalo" href="${ZALO}" rel="nofollow">${I.chat}Nhắn Zalo ${PHONE_FMT}</a></aside></div>
 </div>${faq.length ? faqHtml(faq) : ''}`;
-  return layout({ title, desc, canonical, body, active, modified: NOW.toISOString(), ogImage: `${SITE}/img/lumi/${hp.f}.jpg`, jsonld: [ORG, bc.ld, { '@context': 'https://schema.org', '@type': 'Article', headline: h1, description: desc, dateModified: NOW.toISOString(), datePublished: '2026-11-20', inLanguage: 'vi', image: `${SITE}/img/lumi/${hp.f}.jpg`, author: { '@id': SITE + '/#agent' }, publisher: { '@id': SITE + '/#agent' }, mainEntityOfPage: SITE + canonical }, ...(faq.length ? [faqLd(faq)] : [])] });
+  return layout({ title, desc, canonical, body, active, modified: mod, ogImage: `${SITE}/img/lumi/${hp.f}.jpg`, jsonld: [ORG, PERSON, bc.ld, { '@context': 'https://schema.org', '@type': 'Article', headline: h1, description: desc, dateModified: mod, datePublished: '2026-11-20', inLanguage: 'vi', image: `${SITE}/img/lumi/${hp.f}.jpg`, author: { '@id': PERSON_ID }, publisher: { '@id': SITE + '/#agent' }, mainEntityOfPage: SITE + canonical }, ...(faq.length ? [faqLd(faq)] : [])] });
 }
 const priceTable = (rows, head) => `<div class="tbl-wrap"><table class="tbl"><thead><tr>${head.map(h => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((c, i) => i ? `<td>${c}</td>` : `<th scope="row">${c}</th>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 function bars(items) {
@@ -689,17 +719,43 @@ function comparePage(all) {
   ];
   return article({ canonical: '/so-sanh-can-1pn-2pn-3pn-lumi/', title: `So sánh căn 1PN, 2PN, 3PN Lumi Hà Nội: diện tích, giá thuê, nội thất`, desc: `So sánh căn hộ 1 phòng ngủ, 2 phòng ngủ, 3 phòng ngủ tại Lumi Hà Nội: diện tích, giá thuê, chênh lệch full nội thất và cơ bản. Số liệu từ ${rent.length} căn đang cho thuê.`, h1: 'So sánh căn 1PN, 2PN, 3PN ở Lumi Hà Nội', crumbs: [['Trang chủ', '/'], ['So sánh loại căn', '/so-sanh-can-1pn-2pn-3pn-lumi/']], lead: 'Chọn loại căn hợp với số người ở và ngân sách, dựa trên số liệu thật từ bảng hàng.', sections, heroPhoto: 'phong-sinh-hoat-cong-dong-lumi' });
 }
+// ---------- Giới thiệu người phụ trách ----------
+function aboutPage(rent, sale) {
+  const bc = breadcrumbs([['Trang chủ', '/'], ['Giới thiệu', AUTHOR.url]]);
+  const sections = [
+    { h: 'Tôi là ai', html: `<p>Tôi là <b>${AUTHOR.name}</b>, cư dân đang sống tại <b>tòa S2</b> (phân khu <a href="/cho-thue/lumi-signature/">Lumi Signature</a>) của dự án Lumi Hà Nội, Đại lộ Thăng Long, phường Tây Mỗ. Tôi lập và trực tiếp phụ trách canholumi.com để người cần thuê hoặc mua căn ở Lumi xem được ngay căn nào đang trống, giá bao nhiêu, mà không phải hỏi lần lượt từng nhóm Zalo, Facebook.</p><p>Vì ở ngay trong dự án, tôi trả lời được những câu mà ảnh và bảng giá không nói hết: tòa nào gần cổng, hồ bơi, khu trẻ em; giờ cao điểm ra Đại lộ Thăng Long; đi chợ, gửi xe, sinh hoạt hằng ngày ở Lumi ra sao.</p>` },
+    { h: 'Thông tin trên web được lấy và kiểm tra thế nào', html: `<ul>
+<li><b>Nguồn căn:</b> mỗi căn lấy từ bảng hàng căn hộ Lumi (hiện có ${rent.length} căn cho thuê${sale.length ? `, ${sale.length} căn bán` : ''}). Web tự cập nhật khoảng 15 phút một lần.</li>
+<li><b>Căn đã cho thuê:</b> căn bị gỡ khỏi bảng hàng sẽ ẩn khỏi danh sách và ghi rõ "đã gỡ", không để căn ảo câu khách.</li>
+<li><b>Ảnh:</b> nhãn "Ảnh thật" chỉ gắn cho căn có ảnh được xác nhận là của chính căn đó; căn khác ghi rõ là ảnh minh hoạ.</li>
+<li><b>Giá so sánh:</b> các mức "thấp nhất – mức giữa – cao nhất" tính từ chính những căn đang chào trên bảng hàng, không phải số ước đoán.</li>
+<li><b>Riêng tư:</b> không đăng số nhà cụ thể, ghi chú nội bộ hay thông tin riêng của chủ nhà.</li>
+</ul>` },
+    { h: 'Tôi giúp được gì', html: `<ul>
+<li>Tìm căn thuê đúng ngân sách, số người ở: xem <a href="/tim-can/">Tìm căn trong 30 giây</a> hoặc <a href="/bang-gia-thue-lumi-ha-noi/">bảng giá thuê ${MONTH_LABEL}</a>.</li>
+<li>Hẹn giờ xem nhà, gửi thêm ảnh và video thực tế của căn.</li>
+<li>Chủ nhà muốn cho thuê, bán căn: <a href="/chu-nha-ky-gui/">ký gửi và nhận giá tham khảo</a>.</li>
+<li>Người mới tìm hiểu: <a href="/kinh-nghiem-thue-can-ho-lumi/">kinh nghiệm thuê căn hộ Lumi</a>, <a href="/xung-quanh-lumi-ha-noi/">vị trí và xung quanh Lumi</a>, <a href="/tien-ich-lumi-ha-noi/">tiện ích nội khu</a>.</li>
+</ul>` },
+    { h: 'Liên hệ và báo sai thông tin', html: `<p>Điện thoại / Zalo: <a href="tel:${PHONE}">${PHONE_FMT}</a> (${AUTHOR.name}). Website duy nhất: <a href="${SITE}/">canholumi.com</a>.</p><p>Nếu thấy căn đã cho thuê mà web vẫn hiện, giá chưa đúng hay ảnh nhầm căn, anh chị nhắn Zalo kèm mã căn, tôi sửa ngay.</p>` },
+  ];
+  const body = `<section class="page-hero has-photo">${pic(photo('bien-hieu-lumi-signature'), { sizes: '(max-width: 700px) 180px, 100vw', cls: 'ph-bg', eager: true, alt: '' })}<div class="wrap">${bc.html}<h1>${AUTHOR.name} – cư dân tòa S2, phụ trách canholumi.com</h1><p class="lead">Ai đứng sau trang Căn Hộ Lumi, thông tin căn được lấy và kiểm tra thế nào, và liên hệ ai khi cần.</p><p class="cta-row"><a class="btn btn-zalo" href="${ZALO}" rel="nofollow">${I.chat}Nhắn Zalo ${PHONE_FMT}</a> <a class="btn btn-ghost" href="tel:${PHONE}">${I.phone}Gọi ${AUTHOR.name}</a></p></div></section>
+<div class="wrap art"><div></div><div class="art-body">${sections.map(x => `<section><h2>${esc(x.h)}</h2>${x.html}</section>`).join('')}</div></div>`;
+  return layout({ title: `Giới thiệu ${AUTHOR.name} – cư dân tòa S2 phụ trách Căn Hộ Lumi`, desc: `${AUTHOR.name}, cư dân tòa S2 Lumi Hà Nội, phụ trách canholumi.com: nguồn dữ liệu căn, cách kiểm tra giá và ảnh, liên hệ xem nhà qua Zalo ${PHONE_FMT}.`, canonical: AUTHOR.url, body, jsonld: [ORG, PERSON, bc.ld, { '@context': 'https://schema.org', '@type': 'AboutPage', url: SITE + AUTHOR.url, name: `Giới thiệu ${AUTHOR.name}`, mainEntity: { '@id': PERSON_ID }, about: { '@id': SITE + '/#agent' }, inLanguage: 'vi' }] });
+}
+
 function contactPage() {
   const bc = breadcrumbs([['Trang chủ', '/'], ['Liên hệ', '/lien-he/']]);
   const body = `<section class="page-hero"><div class="wrap">${bc.html}<h1>Liên hệ Căn Hộ Lumi</h1><p class="lead">Xem nhà, hỏi giá, ký gửi căn hộ tại Lumi Hà Nội.</p></div></section>
 <section class="wrap contact"><div class="nap">
 <p class="nap-name">Căn Hộ Lumi – cho thuê căn hộ Lumi Hà Nội</p>
+<p><b>Người phụ trách:</b> <a href="${AUTHOR.url}">${AUTHOR.name}</a>, cư dân ${AUTHOR.home}</p>
 <p><b>Khu vực hoạt động:</b> Dự án Lumi Hanoi, Ô C3-CH01-1, khu đô thị mới Tây Mỗ – Đại Mỗ, Đại lộ Thăng Long, phường Tây Mỗ, Hà Nội</p>
 <p><b>Điện thoại / Zalo:</b> <a href="tel:${PHONE}">${PHONE_FMT}</a></p>
 <p><b>Website:</b> <a href="${SITE}/">canholumi.com</a></p>
 <p class="cta-row"><a class="btn btn-zalo" href="${ZALO}" rel="nofollow">${I.chat}Nhắn Zalo</a><a class="btn btn-line" href="tel:${PHONE}">${I.phone}Gọi ngay</a></p>
 </div>${mapFacade()}</section>`;
-  return layout({ title: `Liên hệ Căn Hộ Lumi – thuê căn hộ Lumi Hà Nội, Zalo ${PHONE_FMT}`, desc: `Liên hệ xem nhà, hỏi giá thuê căn hộ Lumi Hà Nội (phường Tây Mỗ, Đại lộ Thăng Long). Zalo/điện thoại ${PHONE_FMT}.`, canonical: '/lien-he/', body, jsonld: [ORG, bc.ld, { '@context': 'https://schema.org', '@type': 'ContactPage', url: SITE + '/lien-he/', about: { '@id': SITE + '/#agent' } }] });
+  return layout({ title: `Liên hệ Căn Hộ Lumi – thuê căn hộ Lumi Hà Nội, Zalo ${PHONE_FMT}`, desc: `Liên hệ xem nhà, hỏi giá thuê căn hộ Lumi Hà Nội (phường Tây Mỗ, Đại lộ Thăng Long). Zalo/điện thoại ${PHONE_FMT}.`, canonical: '/lien-he/', body, jsonld: [ORG, PERSON, bc.ld, { '@context': 'https://schema.org', '@type': 'ContactPage', url: SITE + '/lien-he/', about: { '@id': SITE + '/#agent' } }] });
 }
 function feed(all) {
   const list = [...all].filter(x => x.isRent).sort((a, b) => (b.updated || '').localeCompare(a.updated || '')).slice(0, 50);
@@ -781,6 +837,10 @@ function savedPage() {
 }
 // ---------- Trang ngoại ngữ (en, ko, zh, ja) ----------
 const FOREIGN = ['en', 'ko', 'zh', 'ja'];
+// Trang từng căn tiếng Hàn/Trung/Nhật: nội dung là khuôn mẫu lặp lại, ít người tìm → vẫn dựng cho khách bấm đổi ngôn ngữ,
+// nhưng noindex, bỏ khỏi sitemap và hreflang. Tiếng Anh và trang chủ từng ngôn ngữ vẫn index bình thường.
+const NOINDEX_UNIT_LANGS = ['ko', 'zh', 'ja'];
+const isNoindexLangUnit = u => new RegExp(`^/(${NOINDEX_UNIT_LANGS.join('|')})/apartment/`).test(u);
 const langUnitUrl = (x, lc) => `/${lc}/apartment/lumi-hanoi-${x.t.code}-${x.tower.toLowerCase()}-${slugId(x.id)}/`;
 const unitAlt = x => [['vi', x.url], ...FOREIGN.map(lc => [HREFLANG[lc], langUnitUrl(x, lc)]), ['x-default', x.url]];
 const HOME_ALT = [['vi', '/'], ...FOREIGN.map(lc => [HREFLANG[lc], `/${lc}/`]), ['x-default', '/']];
@@ -876,7 +936,7 @@ ${similar.length ? `<section class="listing wrap"><h2>${fl.similar(esc(v.t))}</h
     offers: { '@type': 'Offer', ...(x.price ? { price: x.price } : {}), priceCurrency: 'VND', businessFunction: 'http://purl.org/goodrelations/v1#LeaseOut', availability: 'https://schema.org/InStock', seller: { '@id': SITE + '/#agent' } },
     about: { '@type': 'Apartment', name: title, ...(x.type !== 'Duplex' ? { numberOfBedrooms: Number(x.type[0]), numberOfRooms: Number(x.type[0]) } : {}), ...(x.area ? { floorSize: { '@type': 'QuantitativeValue', value: x.area, unitCode: 'MTK' } } : {}), containedInPlace: { '@id': SITE + '/#lumi' }, address: COMPLEX.address },
   };
-  return layout({ lang: lc, title: fl.unitSeo(v.t, x.tower, x.area, v.p, x.id), desc: fl.unitDesc(x, v.t, x.intKey ? v.i : '', v.d, v.p, PHONE_FMT), canonical: url, body, alt: unitAlt(x), ogImage: imgs[0], jsonld: [ORG, bc.ld, ld] });
+  return layout({ lang: lc, title: fl.unitSeo(v.t, x.tower, x.area, v.p, x.id), desc: fl.unitDesc(x, v.t, x.intKey ? v.i : '', v.d, v.p, PHONE_FMT), canonical: url, body, alt: unitAlt(x), noindex: NOINDEX_UNIT_LANGS.includes(lc), ogImage: imgs[0], jsonld: [ORG, bc.ld, ld] });
 }
 const redirect = to => `<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Đã chuyển trang</title><link rel="canonical" href="${SITE}${to}"><meta name="robots" content="noindex, follow"><meta http-equiv="refresh" content="0; url=${to}"></head><body><p>Trang đã chuyển tới <a href="${to}">${SITE}${to}</a>.</p><script>location.replace(${JSON.stringify(to)}+location.search+location.hash)</script></body></html>`;
 
@@ -887,6 +947,8 @@ const raw = await loadData();
 const cur = prepare(raw);
 if (cur.filter(x => x.isRent).length < 20) throw new Error('Quá ít căn – dừng để không ghi đè web bằng dữ liệu lỗi');
 const prevArch = await loadArchive();
+MOD_PREV = process.argv[2] ? (process.argv[4] ? JSON.parse(fs.readFileSync(process.argv[4], 'utf8')) : {}) : await fetchJson(`${SITE}/data/modified.json?ts=${Date.now()}`).catch(() => ({}));
+const modDay = u => (MOD_NEXT[u]?.d || NOW.toISOString()).slice(0, 10);
 const curIds = new Set(cur.map(x => x.id));
 const gone = (prevArch.units || []).filter(u => u && u.id && !curIds.has(u.id) && TYPES[u.type]).map(u => ({ ...u, goneAt: u.goneAt || NOW.toISOString() })).filter(u => (NOW - new Date(u.goneAt)) / 864e5 <= ARCHIVE_DAYS);
 fs.rmSync(OUT, { recursive: true, force: true });
@@ -908,9 +970,9 @@ const typeKeys = Object.keys(TYPES).filter(k => rent.filter(x => x.type === k).l
 const towerKeys = TOWER_ORDER.filter(t => rent.filter(x => x.tower === t).length >= MIN_PAGE);
 for (const k of typeKeys) pages.push({ kind: 'type', k, url: `/cho-thue/${TYPES[k].slug}/`, label: `Thuê ${TYPES[k].short}`, list: rent.filter(x => x.type === k) });
 for (const t of towerKeys) pages.push({ kind: 'tower', t, url: `/cho-thue/toa-${t.toLowerCase()}/`, label: `Tòa ${t}`, list: rent.filter(x => x.tower === t) });
-for (const t of towerKeys) for (const k of typeKeys) { const l = rent.filter(x => x.tower === t && x.type === k); if (l.length >= MIN_PAGE) pages.push({ kind: 'tt', t, k, url: `/cho-thue/toa-${t.toLowerCase()}/${TYPES[k].slug}/`, label: `${TYPES[k].code.toUpperCase()} tòa ${t}`, list: l }); }
+for (const t of towerKeys) for (const k of typeKeys) { const l = rent.filter(x => x.tower === t && x.type === k); if (l.length >= MIN_COMBO) pages.push({ kind: 'tt', t, k, url: `/cho-thue/toa-${t.toLowerCase()}/${TYPES[k].slug}/`, label: `${TYPES[k].code.toUpperCase()} tòa ${t}`, list: l }); }
 for (const [ik, inf] of Object.entries(INTERIORS)) { const l = rent.filter(x => x.intKey === ik); if (l.length >= MIN_PAGE) pages.push({ kind: 'int', ik, url: `/cho-thue/${inf.slug}/`, label: inf.label, list: l }); }
-for (const k of typeKeys) for (const [ik, inf] of Object.entries(INTERIORS)) { const l = rent.filter(x => x.type === k && x.intKey === ik); if (l.length >= MIN_PAGE) pages.push({ kind: 'ti', k, ik, url: `/cho-thue/${TYPES[k].slug}/${inf.slug}/`, label: `${TYPES[k].code.toUpperCase()} ${inf.name}`, list: l }); }
+for (const k of typeKeys) for (const [ik, inf] of Object.entries(INTERIORS)) { const l = rent.filter(x => x.type === k && x.intKey === ik); if (l.length >= MIN_COMBO) pages.push({ kind: 'ti', k, ik, url: `/cho-thue/${TYPES[k].slug}/${inf.slug}/`, label: `${TYPES[k].code.toUpperCase()} ${inf.name}`, list: l }); }
 for (const b of BANDS) { const l = rent.filter(x => x.price > 0 && x.price >= b.min && x.price <= b.max); if (l.length >= MIN_PAGE) pages.push({ kind: 'band', b, url: `/cho-thue/${b.slug}/`, label: `Giá ${b.label}`, list: l }); }
 
 for (const z of Object.values(ZONES)) { const l = rent.filter(x => x.tower.startsWith(z.pre)); if (l.length >= MIN_PAGE) pages.push({ kind: 'zone', z, url: `/cho-thue/${z.slug}/`, label: z.name, list: l }); }
@@ -920,7 +982,7 @@ QUICK = () => `<span>Tìm nhanh:</span>${pages.filter(p => ['type', 'zone', 'int
 FOOT_LINKS = `<div class="foot-col"><p class="foot-h">Thuê theo loại căn</p>${pages.filter(p => ['type', 'int', 'band'].includes(p.kind)).map(p => `<a href="${p.url}">${esc(p.label)}</a>`).join('')}</div>
 <div class="foot-col"><p class="foot-h">Thuê theo diện tích</p>${pages.filter(p => p.kind === 'area').map(p => `<a href="${p.url}">Căn hộ Lumi ${p.a}m²</a>`).join('')}</div>
 <div class="foot-col"><p class="foot-h">Thuê theo tòa</p>${pages.filter(p => p.kind === 'zone').map(p => `<a href="${p.url}">Thuê ${esc(p.label)}</a>`).join('')}${pages.filter(p => p.kind === 'tower').map(p => `<a href="${p.url}">Căn hộ ${esc(p.label)}</a>`).join('')}<a href="/cac-toa/">So sánh các tòa</a></div>
-<div class="foot-col"><p class="foot-h">Thông tin</p><a href="/bang-gia-thue-lumi-ha-noi/">Bảng giá thuê ${MONTH_LABEL}</a><a href="/kinh-nghiem-thue-can-ho-lumi/">Kinh nghiệm thuê</a><a href="/tien-ich-lumi-ha-noi/">Tiện ích Lumi</a><a href="/xung-quanh-lumi-ha-noi/">Vị trí, xung quanh Lumi</a><a href="/so-sanh-can-1pn-2pn-3pn-lumi/">So sánh 1PN, 2PN, 3PN</a><a href="/mua-ban/">Mua bán căn hộ</a><a href="/chu-nha-ky-gui/">Chủ nhà ký gửi</a><a href="/lien-he/">Liên hệ</a><a href="/en/" lang="en">Lumi Hanoi for rent (English)</a></div>`;
+<div class="foot-col"><p class="foot-h">Thông tin</p><a href="/bang-gia-thue-lumi-ha-noi/">Bảng giá thuê ${MONTH_LABEL}</a><a href="/kinh-nghiem-thue-can-ho-lumi/">Kinh nghiệm thuê</a><a href="/tien-ich-lumi-ha-noi/">Tiện ích Lumi</a><a href="/xung-quanh-lumi-ha-noi/">Vị trí, xung quanh Lumi</a><a href="/so-sanh-can-1pn-2pn-3pn-lumi/">So sánh 1PN, 2PN, 3PN</a><a href="/mua-ban/">Mua bán căn hộ</a><a href="/chu-nha-ky-gui/">Chủ nhà ký gửi</a><a href="/gioi-thieu/">Giới thiệu – ${AUTHOR.name}</a><a href="/lien-he/">Liên hệ</a><a href="/en/" lang="en">Lumi Hanoi for rent (English)</a></div>`;
 
 write('index.html', homePage(all, raw)); add('/', TODAY, '1.0', [`${SITE}/img/lumi/${HERO.f}.jpg`]);
 
@@ -986,17 +1048,18 @@ if (sale.length) {
   add('/mua-ban/', lastUpd(sale), '0.7');
 }
 write('cac-toa/index.html', towersIndex(rent)); add('/cac-toa/', TODAY, '0.7');
-write('bang-gia-thue-lumi-ha-noi/index.html', pricePage(all)); add('/bang-gia-thue-lumi-ha-noi/', TODAY, '0.9');
-write('kinh-nghiem-thue-can-ho-lumi/index.html', guidePage(all)); add('/kinh-nghiem-thue-can-ho-lumi/', TODAY, '0.7');
-write('tien-ich-lumi-ha-noi/index.html', amenityPage()); add('/tien-ich-lumi-ha-noi/', TODAY, '0.7', PHOTOS.map(p => `${SITE}/img/lumi/${p.f}.jpg`));
+write('bang-gia-thue-lumi-ha-noi/index.html', pricePage(all)); add('/bang-gia-thue-lumi-ha-noi/', modDay('/bang-gia-thue-lumi-ha-noi/'), '0.9');
+write('kinh-nghiem-thue-can-ho-lumi/index.html', guidePage(all)); add('/kinh-nghiem-thue-can-ho-lumi/', modDay('/kinh-nghiem-thue-can-ho-lumi/'), '0.7');
+write('tien-ich-lumi-ha-noi/index.html', amenityPage()); add('/tien-ich-lumi-ha-noi/', modDay('/tien-ich-lumi-ha-noi/'), '0.7', PHOTOS.map(p => `${SITE}/img/lumi/${p.f}.jpg`));
 write('chu-nha-ky-gui/index.html', ownerPage(rent, sale)); add('/chu-nha-ky-gui/', TODAY, '0.5');
-write('xung-quanh-lumi-ha-noi/index.html', areaPage()); add('/xung-quanh-lumi-ha-noi/', TODAY, '0.7');
-write('so-sanh-can-1pn-2pn-3pn-lumi/index.html', comparePage(all)); add('/so-sanh-can-1pn-2pn-3pn-lumi/', TODAY, '0.7');
+write('xung-quanh-lumi-ha-noi/index.html', areaPage()); add('/xung-quanh-lumi-ha-noi/', modDay('/xung-quanh-lumi-ha-noi/'), '0.7');
+write('so-sanh-can-1pn-2pn-3pn-lumi/index.html', comparePage(all)); add('/so-sanh-can-1pn-2pn-3pn-lumi/', modDay('/so-sanh-can-1pn-2pn-3pn-lumi/'), '0.7');
 write('lien-he/index.html', contactPage()); add('/lien-he/', TODAY, '0.5');
+write('gioi-thieu/index.html', aboutPage(rent, sale)); add('/gioi-thieu/', TODAY, '0.5');
 write('feed.xml', feed(all));
 for (const lc of FOREIGN) {
   write(`${lc}/index.html`, langHome(all, lc)); add(`/${lc}/`, TODAY, '0.8');
-  for (const x of rent) { write(langUnitUrl(x, lc).slice(1) + 'index.html', langUnit(x, all, lc)); add(langUnitUrl(x, lc), x.updated || TODAY, '0.5', x.imgs.slice(0, 5)); }
+  for (const x of rent) { write(langUnitUrl(x, lc).slice(1) + 'index.html', langUnit(x, all, lc)); if (!NOINDEX_UNIT_LANGS.includes(lc)) add(langUnitUrl(x, lc), x.updated || TODAY, '0.5', x.imgs.slice(0, 5)); }
 }
 write('da-luu/index.html', savedPage());
 write('tim-can/index.html', quizPage(rent)); add('/tim-can/', TODAY, '0.8');
@@ -1011,6 +1074,10 @@ for (const x of [...all, ...goneUnits]) write(x.oldUrl.slice(1) + 'index.html', 
 for (const k of Object.keys(TYPES)) write(`loai/${TYPES[k].slug}/index.html`, redirect(typeKeys.includes(k) ? `/cho-thue/${TYPES[k].slug}/` : '/'));
 for (const t of TOWER_ORDER) write(`toa/${t.toLowerCase()}/index.html`, redirect(towerKeys.includes(t) ? `/cho-thue/toa-${t.toLowerCase()}/` : '/cac-toa/'));
 write('toa/index.html', redirect('/cac-toa/'));
+// Trang ghép không đủ căn: chuyển về trang cha thay vì để 404 (trang có thể đã được Google lưu).
+const built = new Set(pages.map(q => q.url));
+for (const t of TOWER_ORDER) for (const k of Object.keys(TYPES)) { const u = `/cho-thue/toa-${t.toLowerCase()}/${TYPES[k].slug}/`; if (!built.has(u)) write(u.slice(1) + 'index.html', redirect(built.has(`/cho-thue/toa-${t.toLowerCase()}/`) ? `/cho-thue/toa-${t.toLowerCase()}/` : '/cac-toa/')); }
+for (const k of Object.keys(TYPES)) for (const inf of Object.values(INTERIORS)) { const u = `/cho-thue/${TYPES[k].slug}/${inf.slug}/`; if (!built.has(u)) write(u.slice(1) + 'index.html', redirect(built.has(`/cho-thue/${TYPES[k].slug}/`) ? `/cho-thue/${TYPES[k].slug}/` : '/')); }
 for (const inf of Object.values(INTERIORS)) write(`noi-that/${inf.slug}/index.html`, redirect(`/cho-thue/${inf.slug}/`));
 
 write('404.html', layout({ title: `Không tìm thấy trang | ${BRAND}`, desc: 'Trang không tồn tại.', canonical: '/404.html', noindex: true, body: `<section class="page-hero"><div class="wrap"><h1>Căn này đã cho thuê hoặc trang không còn</h1><p class="lead">Danh sách được cập nhật liên tục nên căn đã có người thuê sẽ được gỡ. Xem các căn đang trống hoặc nhắn Zalo để được tìm căn tương tự.</p><p class="cta-row"><a class="btn btn-lamp" href="/#danh-sach">Xem căn đang trống</a> <a class="btn btn-ghost" href="${ZALO}" rel="nofollow">Nhắn Zalo ${PHONE_FMT}</a></p></div></section>` }));
@@ -1027,6 +1094,7 @@ write('llms.txt', `# ${BRAND} (canholumi.com)\n\n> Danh sách căn hộ cho thu�
 write('manifest.webmanifest', JSON.stringify({ name: 'Căn Hộ Lumi – Cho thuê căn hộ Lumi Hà Nội', short_name: 'Căn Hộ Lumi', start_url: '/', display: 'standalone', background_color: '#0f2b33', theme_color: '#0f2b33', lang: 'vi', icons: [192, 512].map(s => ({ src: `/img/icon-${s}.png`, sizes: `${s}x${s}`, type: 'image/png' })) }));
 if (INDEXNOW_KEY) write(`${INDEXNOW_KEY}.txt`, INDEXNOW_KEY);
 write('data/archive.json', JSON.stringify({ updatedAt: NOW.toISOString(), units: [...cur, ...gone] }));
+write('data/modified.json', JSON.stringify(MOD_NEXT));
 write('data/id-url.json', JSON.stringify(Object.fromEntries(all.map(x => [String(x.id).toLowerCase(), x.url]))));
 write('data/urls.txt', urls.map(x => SITE + x.u).join('\n') + '\n');
 fs.writeFileSync(path.join(OUT, 'CNAME'), 'canholumi.com\n');

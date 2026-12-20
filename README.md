@@ -35,3 +35,12 @@ Theo file `Tu_khoa_SEO_Thue_Lumi_Ha_Noi.xlsx`:
 - Tiêu đề trang loại căn, tòa, nội thất, giá viết lại theo cụm "thuê chung cư/căn hộ Lumi …".
 - Trang chủ, Xung quanh: thêm CapitaLand/Capital Land, Tây Mỗ, Nam Từ Liêm cũ, Đại lộ Thăng Long. FAQ mới ở trang chủ, Bảng giá, Kinh nghiệm thuê.
 - Chưa làm (cần số liệu/xác nhận): 4PN, penthouse; tiểu khu Sole/Luna; phí dịch vụ, phí gửi xe; so sánh với Vinhomes Smart City.
+
+## Người phụ trách nội dung, entity, chống trang mỏng (20/12/2026)
+- Trang `/gioi-thieu/`: Trung Đức – cư dân tòa S2 Lumi, phụ trách canholumi.com (SĐT/Zalo 0977 923 284). Schema `Person` + `AboutPage`.
+- Tổ chức `RealEstateAgent` có `founder`/`employee` trỏ tới Trung Đức; bài viết (bảng giá, kinh nghiệm, tiện ích, xung quanh, so sánh) đứng tên tác giả Trung Đức.
+- Ô "Phụ trách nội dung" ở cuối bài viết và trang từng căn; link Giới thiệu ở chân trang và trang Liên hệ.
+- Ngày cập nhật bài viết (`dateModified`, byline, sitemap) chỉ đổi khi nội dung bài đổi thật; lưu ở `/data/modified.json`.
+- Trang ghép tòa + loại, loại + nội thất cần ≥5 căn (`MIN_COMBO`); không đủ thì chuyển về trang cha.
+- Trang từng căn tiếng Hàn/Trung/Nhật: noindex, bỏ khỏi sitemap và hreflang (vẫn dựng để khách đổi ngôn ngữ). Tiếng Anh giữ nguyên.
+- Website duy nhất: canholumi.com.
