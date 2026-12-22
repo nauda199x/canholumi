@@ -826,9 +826,16 @@ function towersIndex(rent) {
   const by = {}; for (const x of rent) (by[x.tower] ||= []).push(x);
   const towers = TOWER_ORDER.filter(t => by[t]);
   const bc = breadcrumbs([['Trang chủ', '/'], ['Các tòa', '/cac-toa/']]);
-  const body = `<section class="page-hero"><div class="wrap">${bc.html}<h1>Căn hộ cho thuê theo từng tòa Lumi Hà Nội</h1><p class="lead">Số căn trống và khoảng giá thuê của từng tòa. Chọn tòa để xem danh sách.</p></div></section>
-<section class="wrap tower-list">${towers.map(t => { const s = stat(by[t]); return `<a href="/cho-thue/toa-${t.toLowerCase()}/"><b>Tòa ${t}</b><span>${s.n} căn · ${tr(s.min)}–${tr(s.max)} triệu/tháng</span><span class="tl-types">${Object.keys(TYPES).filter(k => by[t].some(x => x.type === k)).map(k => `${TYPES[k].code.toUpperCase()}: ${by[t].filter(x => x.type === k).length}`).join(' · ')}</span></a>`; }).join('')}</section>`;
-  return layout({ title: `Cho thuê căn hộ Lumi Hà Nội theo tòa ${towers.join(', ')} | ${BRAND}`, desc: `Căn hộ cho thuê Lumi Hà Nội theo từng tòa ${towers.join(', ')}: số căn trống, giá thuê thấp nhất – cao nhất, loại căn.`, canonical: '/cac-toa/', body, active: '/cac-toa/', jsonld: [ORG, bc.ld] });
+  const all = stat(rent);
+  const rng = s => s.min ? (s.min === s.max ? `${tr(s.min)} triệu/tháng` : `${tr(s.min)}–${tr(s.max)} triệu/tháng`) : 'giá liên hệ';
+  // Khách từ Google vào trang này cần thấy ngay quỹ căn: nút chính về trang chủ (có bộ lọc) + vài căn mới nhất.
+  const cta = `<p class="cta-row"><a class="btn btn-lamp btn-big" href="/#danh-sach">Xem ${all.n} căn đang cho thuê →</a> <a class="btn btn-line" href="/tim-can/">Tìm căn hợp trong 30 giây</a></p>`;
+  const fresh = [...rent].sort((a, b) => String(b.updated || '').localeCompare(String(a.updated || '')) || score(b) - score(a)).slice(0, 8);
+  const body = `<section class="page-hero"><div class="wrap">${bc.html}<h1>Căn hộ cho thuê theo từng tòa Lumi Hà Nội</h1><p class="lead">Hiện có <b>${all.n} căn</b> đang cho thuê ở ${towers.length} tòa, giá ${rng(all)}. Xem toàn bộ quỹ căn và lọc theo loại căn, nội thất, giá – hoặc chọn tòa bên dưới.</p>${cta}</div></section>
+<section class="wrap tower-list">${towers.map(t => { const s = stat(by[t]); return `<a href="/cho-thue/toa-${t.toLowerCase()}/"><b>Tòa ${t}</b><span>${s.n} căn · ${rng(s)}</span><span class="tl-types">${Object.keys(TYPES).filter(k => by[t].some(x => x.type === k)).map(k => `${TYPES[k].code.toUpperCase()}: ${by[t].filter(x => x.type === k).length}`).join(' · ')}</span></a>`; }).join('')}</section>
+${fresh.length ? `<section class="listing wrap"><h2>Căn mới cập nhật</h2><div class="grid">${fresh.map(c => card(c)).join('')}</div></section>` : ''}
+<section class="wrap tl-cta"><div><p class="tl-cta-h">Chưa biết chọn tòa nào?</p><p>Xem cả ${all.n} căn trên một trang, lọc theo số phòng ngủ, nội thất, hướng ban công và khoảng giá.</p></div><a class="btn btn-lamp btn-big" href="/#danh-sach">Xem quỹ căn đang cho thuê →</a></section>`;
+  return layout({ title: `Cho thuê căn hộ Lumi Hà Nội theo tòa ${towers.join(', ')} | ${BRAND}`, desc: `${all.n} căn hộ cho thuê Lumi Hà Nội ở các tòa ${towers.join(', ')}, giá ${rng(all)}. Xem quỹ căn, lọc theo loại căn, nội thất, giá.`, canonical: '/cac-toa/', body, active: '/cac-toa/', jsonld: [ORG, bc.ld, itemList(fresh, 'Căn hộ Lumi Hà Nội mới cập nhật')] });
 }
 function savedPage() {
   const body = `<section class="page-hero"><div class="wrap"><h1>Căn hộ đã lưu</h1><p class="lead">Các căn anh chị bấm ♥ được lưu trên trình duyệt này. Gửi danh sách mã căn qua Zalo để xem nhiều căn trong một buổi.</p></div></section>
