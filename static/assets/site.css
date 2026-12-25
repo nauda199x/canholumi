@@ -351,7 +351,7 @@ html.lb-open{overflow:hidden}
   .loc{grid-template-columns:1fr}
   .u-grid{grid-template-columns:1fr}
   .u-side{position:static;order:-1}
-  .art{grid-template-columns:1fr;gap:1rem}
+  .art{grid-template-columns:minmax(0,1fr);gap:1rem}
   .toc{position:static;background:var(--surface);border-radius:var(--r-m);padding:1rem 1.2rem}
   .bento{grid-template-columns:1fr 1fr;grid-template-rows:none;grid-auto-rows:170px}
   .bento .b0{grid-column:span 2;grid-row:auto}
@@ -641,3 +641,4 @@ html:not(.is-tr) .nav .langs .lg-vi{display:none}
 .tl-cta{display:flex;flex-wrap:wrap;gap:1rem;align-items:center;justify-content:space-between;background:var(--lagoon-l);border-radius:var(--r-l);padding:1.4rem 1.6rem;margin:2rem auto 2.5rem}
 .tl-cta p{margin:0}.tl-cta-h{font-weight:800;font-size:1.15rem;margin-bottom:.25rem!important}
 @media (max-width:600px){.page-hero .btn-big,.tl-cta .btn-big{width:100%;justify-content:center;text-align:center}}
+@media (max-width:600px){.tbl{font-size:.86rem;min-width:440px}.tbl th,.tbl td{padding:.6rem .55rem}.tbl thead th{font-size:.78rem}}

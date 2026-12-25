@@ -44,3 +44,12 @@ Theo file `Tu_khoa_SEO_Thue_Lumi_Ha_Noi.xlsx`:
 - Trang ghép tòa + loại, loại + nội thất cần ≥5 căn (`MIN_COMBO`); không đủ thì chuyển về trang cha.
 - Trang từng căn tiếng Hàn/Trung/Nhật: noindex, bỏ khỏi sitemap và hreflang (vẫn dựng để khách đổi ngôn ngữ). Tiếng Anh giữ nguyên.
 - Website duy nhất: canholumi.com.
+
+## Đẩy từ khóa mua bán + giá (25/12/2026)
+Theo Search Console: từ khóa bán đang hạng 45–80, từ khóa thuê hạng 8–10.
+- `/mua-ban/` nhắm "bán chung cư Lumi Hà Nội", có bảng giá, FAQ, mục cần hỏi trước khi cọc.
+- Trang bán theo loại căn, phân khu (≥3 căn) và theo tòa (≥5 căn, `MIN_SALE_TOWER`); không đủ căn thì tự chuyển về `/mua-ban/`.
+- `/gia-ban-lumi-ha-noi/` nhắm "giá chung cư Lumi Hà Nội"; số liệu tính từ bảng hàng.
+- Trang chủ nhắm "cho thuê chung cư Lumi Hà Nội"; chân trang mọi trang trỏ về trang chủ bằng cụm này. Giữ nguyên tiêu đề `/cac-toa/` vì đang có click.
+- Không làm trang mặt bằng ở web này (lumi-hanoi.com đang đứng đầu, không đụng tới).
+- Chưa làm (cần anh xác nhận thông tin): bàn giao/tiến độ, duplex.
