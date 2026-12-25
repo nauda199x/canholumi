@@ -643,3 +643,17 @@ html:not(.is-tr) .nav .langs .lg-vi{display:none}
 @media (max-width:600px){.page-hero .btn-big,.tl-cta .btn-big{width:100%;justify-content:center;text-align:center}}
 @media (max-width:600px){.tbl{font-size:.86rem;min-width:440px}.tbl th,.tbl td{padding:.6rem .55rem}.tbl thead th{font-size:.78rem}}
 .art-body .card ul{padding:0}.art-body .card li{margin:0}
+
+/* Cờ ngôn ngữ ở thanh đầu trang (thay chữ English/한국어…) */
+.flags{display:flex;align-items:center;gap:.35rem;flex-shrink:0}
+.flags .lg{display:grid;place-items:center;padding:3px;border-radius:5px;border:2px solid transparent;opacity:.8;line-height:0}
+.flags .lg img{width:24px;height:16px;border-radius:2px;box-shadow:0 0 0 1px rgba(255,255,255,.25);object-fit:cover}
+.flags .lg:hover{opacity:1}
+.flags .lg[aria-current]{opacity:1;border-color:var(--lamp)}
+.nav-saved{display:none}
+@media (max-width:1100px){
+  .top .saved-link,.top .top-cta{display:none}
+  .flags{margin-left:auto;gap:.15rem}
+  .nav .nav-saved{display:block}
+}
+@media (max-width:360px){.flags .lg{padding:2px}.flags .lg img{width:21px;height:14px}}
