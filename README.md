@@ -53,3 +53,10 @@ Theo Search Console: từ khóa bán đang hạng 45–80, từ khóa thuê hạ
 - Trang chủ nhắm "cho thuê chung cư Lumi Hà Nội"; chân trang mọi trang trỏ về trang chủ bằng cụm này. Giữ nguyên tiêu đề `/cac-toa/` vì đang có click.
 - Không làm trang mặt bằng ở web này (lumi-hanoi.com đang đứng đầu, không đụng tới).
 - Chưa làm (cần anh xác nhận thông tin): bàn giao/tiến độ, duplex.
+
+## Đẩy từ khóa cho thuê (25/12/2026, đợt 2)
+- Trang loại căn + tầm giá `/cho-thue/<loại>/<giá>/` (`TB_BANDS`): cần ≥8 căn và ≤80% trang cha, không đủ thì chuyển về trang loại căn.
+- Trang loại căn đổi tiêu đề theo cụm "cho thuê chung cư 3 phòng ngủ Lumi Hà Nội".
+- Các trang thuê (loại, nội thất, giá, phân khu, diện tích, tòa + loại) có bảng giá theo tòa, nội thất, diện tích (`rentTables`).
+- Trang chủ có khối "Giá thuê chung cư Lumi Hà Nội" (`homeRent`).
+- `/cho-thue-chung-cu-tay-mo/`: từ khóa khu vực Tây Mỗ, Đại Mỗ, Nam Từ Liêm; chỉ thống kê dự án Lumi.

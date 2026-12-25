@@ -68,6 +68,8 @@ const BANDS = [
   { slug: 'gia-tren-15-trieu', label: 'trên 15 triệu', min: 15000001, max: 1e12 },
 ];
 const MIN_PAGE = 3; // tối thiểu 3 căn mới tạo trang danh sách (tránh trang mỏng)
+const MIN_TB = 8; // trang loại căn + tầm giá: cần ≥8 căn và không quá 80% trang cha (tránh trùng)
+const TB_BANDS = ['gia-duoi-8-trieu', 'gia-duoi-10-trieu', 'gia-10-15-trieu', 'gia-tren-15-trieu'];
 const MIN_COMBO = 5; // trang ghép 2 bộ lọc (tòa + loại, loại + nội thất) trùng nhiều với trang cha → cần ≥5 căn
 
 // ---------- Dữ liệu ----------
@@ -428,6 +430,7 @@ function homeFaq(rent, upd) {
   return [
     ['Giá thuê căn hộ Lumi Hà Nội bao nhiêu?', parts.map(([k, s]) => `${cap(TYPES[k].short)}: ${tr(s.min)}–${tr(s.max)} triệu/tháng, mức giữa ${tr(s.med)} triệu (${s.n} căn)`).join('; ') + `. Số liệu tính từ bảng hàng lúc ${upd}.`],
     ['Căn full nội thất ở Lumi đắt hơn căn cơ bản bao nhiêu?', full.n && basic.n ? `Tính chung mọi loại căn đang cho thuê, mức giữa căn full nội thất là ${tr(full.med)} triệu/tháng, căn nội thất cơ bản là ${tr(basic.med)} triệu/tháng. Xem chênh lệch theo từng loại căn ở trang Bảng giá thuê.` : 'Tuỳ từng căn; nhắn Zalo để được so sánh cụ thể.'],
+    ...(() => { const u = rent.filter(x => x.price && x.price < 10e6); return u.length ? [['Thuê nhà Lumi Hà Nội dưới 10 triệu có không?', `Có ${u.length} căn dưới 10 triệu/tháng trên bảng hàng: ${typeCount(u)}. Bấm bộ lọc giá trên trang này hoặc xem trang căn dưới 10 triệu.`]] : []; })(),
     ['Làm sao để đi xem căn hộ?', `Nhắn Zalo hoặc gọi ${PHONE_FMT}, gửi mã căn và giờ muốn xem. Bên em hẹn lịch với chủ nhà và dẫn anh chị xem trực tiếp.`],
     ['Lumi Hà Nội nằm ở đâu?', 'Lumi Hanoi ở phường Tây Mỗ (khu vực Nam Từ Liêm cũ), nằm sát Đại lộ Thăng Long và kết nối Vành đai 3.5, phía Tây Hà Nội.'],
     ['Chủ đầu tư Lumi Hà Nội là ai?', 'Lumi Hanoi do CapitaLand Development (nhiều người gõ là Capital Land) phát triển, gồm ba phân khu Lumi Signature, Lumi Prestige và Lumi Elite. Phân khu Lumi Signature bắt đầu bàn giao từ tháng 9/2026.'],
@@ -435,6 +438,15 @@ function homeFaq(rent, upd) {
     ['Ảnh trên web có phải ảnh thật của căn không?', 'Căn gắn nhãn "Ảnh thật" là ảnh chụp thực tế của chính căn đó. Căn gắn nhãn "Ảnh minh hoạ" dùng ảnh căn cùng loại, cùng kiểu nội thất; khi đi xem sẽ là căn thực tế.'],
     ['Danh sách căn có được cập nhật liên tục không?', 'Có. Website đọc bảng hàng mỗi phút: căn đã cho thuê tự ẩn, giá thay đổi tự cập nhật, căn mới tự xuất hiện.'],
   ];
+}
+let HOME_RENT_LINKS = () => '';
+function homeRent(rent) {
+  const cell = l => { const q = stat(l.filter(x => x.price)); return q.n ? `${tr(q.med)} tr <small>(${tr(q.min)}–${tr(q.max)})</small>` : '–'; };
+  const s = stat(rent.filter(x => x.price)), ks = Object.keys(TYPES).filter(k => rent.some(x => x.type === k));
+  return `<section class="wrap seo-block"><h2>Giá thuê chung cư Lumi Hà Nội ${MONTH_LABEL}</h2>
+<p>Thuê nhà ở Lumi Hà Nội hiện từ ${tr(s.min)} đến ${tr(s.max)} triệu/tháng, mức giữa ${tr(s.med)} triệu, tính trên ${s.n} căn có giá. Bảng dưới ghi mức giữa, trong ngoặc là thấp nhất – cao nhất.</p>
+${priceTable(ks.map(k => { const l = rent.filter(x => x.type === k); return [`<a href="/cho-thue/${TYPES[k].slug}/">${cap(TYPES[k].short)}</a>`, l.length, cell(l.filter(x => x.intKey === 'basic')), cell(l.filter(x => x.intKey === 'full'))]; }), ['', 'Số căn', 'Nội thất cơ bản', 'Full nội thất'])}
+${HOME_RENT_LINKS()}</section>`;
 }
 function homePage(all, meta) {
   const rent = sortUnits(all.filter(x => x.isRent));
@@ -466,6 +478,7 @@ function homePage(all, meta) {
   <div class="sec-head"><h2>Căn hộ chung cư Lumi Hà Nội đang cho thuê</h2><p>${s.real} căn có ảnh chụp thực tế · ${s.full} căn full nội thất</p></div>
   ${grid(rent, { rent: 1 })}
 </section>
+${homeRent(rent)}
 <section class="amen">
   <div class="wrap">
     <div class="sec-head"><h2>Sống ở Lumi Hà Nội</h2><p>Theo CapitaLand Development, dự án có hơn 80 tiện ích nội khu, trong đó có ba hồ bơi ngoài trời. Người thuê căn hộ dùng chung tiện ích như cư dân.</p></div>
@@ -725,6 +738,37 @@ function comparePage(all) {
   ];
   return article({ canonical: '/so-sanh-can-1pn-2pn-3pn-lumi/', title: `So sánh căn 1PN, 2PN, 3PN Lumi Hà Nội: diện tích, giá thuê, nội thất`, desc: `So sánh căn hộ 1 phòng ngủ, 2 phòng ngủ, 3 phòng ngủ tại Lumi Hà Nội: diện tích, giá thuê, chênh lệch full nội thất và cơ bản. Số liệu từ ${rent.length} căn đang cho thuê.`, h1: 'So sánh căn 1PN, 2PN, 3PN ở Lumi Hà Nội', crumbs: [['Trang chủ', '/'], ['So sánh loại căn', '/so-sanh-can-1pn-2pn-3pn-lumi/']], lead: 'Chọn loại căn hợp với số người ở và ngân sách, dựa trên số liệu thật từ bảng hàng.', sections, heroPhoto: 'phong-sinh-hoat-cong-dong-lumi' });
 }
+// ---------- Khối số liệu cho các trang thuê (theo tòa, nội thất, loại căn, tầm giá) ----------
+const RENT_HEAD = ['', 'Số căn', 'Thấp nhất', 'Mức giữa', 'Cao nhất'];
+const TAY_MO_URL = '/cho-thue-chung-cu-tay-mo/';
+const rentRow = (l, list, u, built) => { const q = stat(list.filter(x => x.price)); return q.n ? [u && built.has(u) ? `<a href="${u}">${l}</a>` : l, q.n, `${tr(q.min)} tr`, `<b>${tr(q.med)} tr</b>`, `${tr(q.max)} tr`] : null; };
+function rentTables(list, built, { k = '', ik = '', t = '', name }) {
+  const T = k && TYPES[k], out = [];
+  const add = (h, rows) => { rows = rows.filter(Boolean); if (rows.length > 1) out.push(`<h2>${h}</h2>${priceTable(rows, RENT_HEAD)}`); };
+  if (!k) add(`Giá thuê ${name} theo loại căn`, Object.keys(TYPES).map(q => rentRow(cap(TYPES[q].short), list.filter(x => x.type === q), t ? `/cho-thue/toa-${t.toLowerCase()}/${TYPES[q].slug}/` : ik ? `/cho-thue/${TYPES[q].slug}/${INTERIORS[ik].slug}/` : `/cho-thue/${TYPES[q].slug}/`, built)));
+  if (!t) add(`Giá thuê ${name} theo tòa`, TOWER_ORDER.map(q => rentRow(`Tòa ${q}`, list.filter(x => x.tower === q), k ? `/cho-thue/toa-${q.toLowerCase()}/${T.slug}/` : `/cho-thue/toa-${q.toLowerCase()}/`, built)));
+  if (!ik) add('Full nội thất và nội thất cơ bản chênh nhau bao nhiêu?', Object.entries(INTERIORS).map(([q, inf]) => rentRow(inf.label, list.filter(x => x.intKey === q), k ? `/cho-thue/${T.slug}/${inf.slug}/` : `/cho-thue/${inf.slug}/`, built)));
+  if (k && !t && !ik) add(`Giá thuê ${name} theo diện tích`, uniq(list.map(x => Math.round(x.area)).filter(Boolean)).sort((a, b) => a - b).map(a => [a, list.filter(x => Math.round(x.area) === a)]).filter(([, l]) => l.length >= 3).map(([a, l]) => rentRow(`Khoảng ${a} m²`, l, '', built)));
+  return out.length ? `<section class="wrap seo-block">${out.join('')}<p class="muted">Mức giữa (trung vị): một nửa số căn rẻ hơn, một nửa đắt hơn. Giá chủ nhà chào theo tháng, tự cập nhật theo bảng hàng.</p></section>` : '';
+}
+// Trang khu vực: khách tìm "thuê chung cư Tây Mỗ / Đại Mỗ / Nam Từ Liêm".
+function tayMoPage(rent, built) {
+  const l = rent.filter(x => x.price), s = stat(l), fresh = sortUnits(rent).slice(0, 8);
+  const sections = [
+    { h: 'Giá thuê chung cư ở Tây Mỗ: số liệu dự án Lumi Hà Nội', html: `<p>Trang này chỉ thống kê căn hộ trong dự án Lumi Hà Nội ở phường Tây Mỗ, không gồm các dự án khác trong khu vực. Hiện có ${s.n} căn có giá, từ ${tr(s.min)} đến ${tr(s.max)} triệu/tháng, mức giữa ${tr(s.med)} triệu.</p>${priceTable(Object.keys(TYPES).map(k => rentRow(cap(TYPES[k].short), l.filter(x => x.type === k), `/cho-thue/${TYPES[k].slug}/`, built)).filter(Boolean), RENT_HEAD)}<p><a href="/bang-gia-thue-lumi-ha-noi/">Xem bảng giá thuê đầy đủ theo tòa, diện tích</a>.</p>` },
+    { h: 'Căn hộ đang cho thuê ở Tây Mỗ', html: `<div class="grid">${fresh.map(c => card(c)).join('')}</div><p class="center"><a class="btn btn-lamp" href="/#danh-sach">Xem ${rent.length} căn đang cho thuê</a></p>` },
+    { h: 'Vị trí: Tây Mỗ, Đại Mỗ, Nam Từ Liêm cũ', html: `<p>Lumi Hà Nội nằm ở khu đô thị mới Tây Mỗ – Đại Mỗ, mặt Đại lộ Thăng Long. Trước khi sắp xếp lại đơn vị hành chính năm 2025, khu vực này thuộc quận Nam Từ Liêm.</p><ul><li>Chợ Miêu Nha khoảng 700 m, mầm non Tây Mỗ khoảng 1 km, tiểu học Lý Nam Đế khoảng 1,1 km, Vinhomes Smart City khoảng 3,1 km (theo ${src('cafeland')}).</li><li>Khoảng 20 phút lái xe tới quận trung tâm, 40 phút tới sân bay Nội Bài (theo ${src('capitaland2')}, tuỳ giờ cao điểm).</li></ul><p><a href="/xung-quanh-lumi-ha-noi/">Xem bản đồ, đường đi và tiện ích xung quanh</a>.</p>` },
+    { h: 'Chọn căn theo số người ở', html: `<ul>${Object.keys(TYPES).filter(k => built.has(`/cho-thue/${TYPES[k].slug}/`)).map(k => { const q = stat(l.filter(x => x.type === k)); return `<li><a href="/cho-thue/${TYPES[k].slug}/">${cap(TYPES[k].name)}</a>: ${m2(q.areaMin)}–${m2(q.areaMax)}, mức giữa ${tr(q.med)} triệu/tháng.</li>`; }).join('')}</ul><p>Chưa chắc chọn loại nào, dùng <a href="/tim-can/">Tìm căn trong 30 giây</a> hoặc đọc <a href="/kinh-nghiem-thue-can-ho-lumi/">kinh nghiệm thuê căn hộ Lumi</a>.</p>` },
+  ];
+  const u10 = l.filter(x => x.price < 10e6);
+  const faq = [
+    ['Thuê chung cư ở Tây Mỗ giá bao nhiêu?', `Riêng dự án Lumi Hà Nội, ${s.n} căn đang cho thuê có giá từ ${tr(s.min)} đến ${tr(s.max)} triệu/tháng, mức giữa ${tr(s.med)} triệu (bảng hàng ngày ${DATE_LABEL}).`],
+    ['Có chung cư Tây Mỗ cho thuê dưới 10 triệu không?', u10.length ? `Có ${u10.length} căn ở Lumi Hà Nội giá dưới 10 triệu/tháng: ${typeCount(u10)}.` : 'Hiện chưa có căn dưới 10 triệu/tháng trên bảng hàng.'],
+    ['Lumi Hà Nội thuộc phường nào?', 'Phường Tây Mỗ, Hà Nội; trước năm 2025 thuộc quận Nam Từ Liêm.'],
+  ];
+  return article({ faq, canonical: TAY_MO_URL, title: `Cho thuê chung cư Tây Mỗ, Đại Mỗ – ${s.n} căn từ ${tr(s.min)} triệu`, desc: `Cho thuê chung cư Tây Mỗ, Đại Mỗ (Nam Từ Liêm cũ) tại dự án Lumi Hà Nội: ${s.n} căn 1PN, 2PN, 3PN, giá ${tr(s.min)}–${tr(s.max)} triệu/tháng. Zalo ${PHONE_FMT}.`, h1: 'Cho thuê chung cư Tây Mỗ, Đại Mỗ – dự án Lumi Hà Nội', crumbs: [['Trang chủ', '/'], ['Thuê chung cư Tây Mỗ', TAY_MO_URL]], lead: `<b>${rent.length} căn</b> đang cho thuê ở Lumi Hà Nội, phường Tây Mỗ, mặt Đại lộ Thăng Long.`, sections, heroPhoto: 'ho-boi-ngoai-troi-lumi-signature' });
+}
+
 // ---------- Mua bán: trang theo loại căn, phân khu, tòa + bảng giá bán ----------
 const MIN_SALE_TOWER = 5; // tòa cần ≥5 căn bán mới có trang riêng (tránh trang mỏng)
 let SALE_PAGES = [];
@@ -1081,13 +1125,17 @@ for (const b of BANDS) { const l = rent.filter(x => x.price > 0 && x.price >= b.
 for (const z of Object.values(ZONES)) { const l = rent.filter(x => x.tower.startsWith(z.pre)); if (l.length >= MIN_PAGE) pages.push({ kind: 'zone', z, url: `/cho-thue/${z.slug}/`, label: z.name, list: l }); }
 for (const [a, lo, hi] of AREA_GROUPS) { const l = rent.filter(x => x.area >= lo && x.area <= hi); if (l.length >= MIN_PAGE) pages.push({ kind: 'area', a, lo, hi, url: `/cho-thue/can-ho-${a}m2/`, label: `Căn ${a}m²`, list: l }); }
 
+for (const k of typeKeys) { const all_ = rent.filter(x => x.type === k); for (const b of BANDS.filter(b => TB_BANDS.includes(b.slug))) { const l = all_.filter(x => x.price > 0 && x.price >= b.min && x.price <= b.max); if (l.length >= MIN_TB && l.length <= all_.length * 0.8) pages.push({ kind: 'tb', k, b, url: `/cho-thue/${TYPES[k].slug}/${b.slug}/`, label: `${TYPES[k].code.toUpperCase()} ${b.label}`, list: l }); } }
+const builtRent = new Set(pages.map(q => q.url));
 SALE_PAGES = buildSalePages(sale);
+HOME_RENT_LINKS = () => { const l = pages.filter(p => p.kind === 'tb' || p.kind === 'tower'); return l.length ? `<nav class="rel" aria-label="Thuê theo nhu cầu"><span>Tìm theo nhu cầu:</span>${l.map(p => `<a href="${p.url}">${p.kind === 'tb' ? `Thuê ${esc(TYPES[p.k].short)} ${esc(p.b.label)}` : `Thuê tòa ${p.t}`}</a>`).join('')}<a href="${TAY_MO_URL}">Thuê chung cư Tây Mỗ</a></nav>` : ''; };
 QUICK = () => `<span>Tìm nhanh:</span>${pages.filter(p => ['type', 'zone', 'int', 'band'].includes(p.kind)).map(p => `<a href="${p.url}">${esc(p.label)}</a>`).join('')}`;
 FOOT_LINKS = `<div class="foot-col"><p class="foot-h">Thuê theo loại căn</p>${pages.filter(p => ['type', 'int', 'band'].includes(p.kind)).map(p => `<a href="${p.url}">${esc(p.label)}</a>`).join('')}</div>
+<div class="foot-col"><p class="foot-h">Thuê theo tầm giá</p>${pages.filter(p => p.kind === 'tb').map(p => `<a href="${p.url}">Thuê ${esc(TYPES[p.k].short)} ${esc(p.b.label)}</a>`).join('')}</div>
 <div class="foot-col"><p class="foot-h">Thuê theo diện tích</p>${pages.filter(p => p.kind === 'area').map(p => `<a href="${p.url}">Căn hộ Lumi ${p.a}m²</a>`).join('')}</div>
 <div class="foot-col"><p class="foot-h">Thuê theo tòa</p>${pages.filter(p => p.kind === 'zone').map(p => `<a href="${p.url}">Thuê ${esc(p.label)}</a>`).join('')}${pages.filter(p => p.kind === 'tower').map(p => `<a href="${p.url}">Căn hộ ${esc(p.label)}</a>`).join('')}<a href="/cac-toa/">So sánh các tòa</a></div>
 ${sale.length ? `<div class="foot-col"><p class="foot-h">Mua bán Lumi</p><a href="/mua-ban/">Bán chung cư Lumi Hà Nội</a>${priceLink(sale) ? '<a href="/gia-ban-lumi-ha-noi/">Giá chung cư Lumi Hà Nội</a>' : ''}${SALE_PAGES.filter(p => p.kind !== 'tower').map(p => `<a href="${p.url}">${esc(p.label)}</a>`).join('')}</div>` : ''}
-<div class="foot-col"><p class="foot-h">Thông tin</p><a href="/">Cho thuê chung cư Lumi Hà Nội</a><a href="/bang-gia-thue-lumi-ha-noi/">Bảng giá thuê ${MONTH_LABEL}</a><a href="/kinh-nghiem-thue-can-ho-lumi/">Kinh nghiệm thuê</a><a href="/tien-ich-lumi-ha-noi/">Tiện ích Lumi</a><a href="/xung-quanh-lumi-ha-noi/">Vị trí, xung quanh Lumi</a><a href="/so-sanh-can-1pn-2pn-3pn-lumi/">So sánh 1PN, 2PN, 3PN</a><a href="/chu-nha-ky-gui/">Chủ nhà ký gửi</a><a href="/gioi-thieu/">Giới thiệu – ${AUTHOR.name}</a><a href="/lien-he/">Liên hệ</a><a href="/en/" lang="en">Lumi Hanoi for rent (English)</a></div>`;
+<div class="foot-col"><p class="foot-h">Thông tin</p><a href="/">Cho thuê chung cư Lumi Hà Nội</a><a href="${TAY_MO_URL}">Cho thuê chung cư Tây Mỗ</a><a href="/bang-gia-thue-lumi-ha-noi/">Bảng giá thuê ${MONTH_LABEL}</a><a href="/kinh-nghiem-thue-can-ho-lumi/">Kinh nghiệm thuê</a><a href="/tien-ich-lumi-ha-noi/">Tiện ích Lumi</a><a href="/xung-quanh-lumi-ha-noi/">Vị trí, xung quanh Lumi</a><a href="/so-sanh-can-1pn-2pn-3pn-lumi/">So sánh 1PN, 2PN, 3PN</a><a href="/chu-nha-ky-gui/">Chủ nhà ký gửi</a><a href="/gioi-thieu/">Giới thiệu – ${AUTHOR.name}</a><a href="/lien-he/">Liên hệ</a><a href="/en/" lang="en">Lumi Hanoi for rent (English)</a></div>`;
 
 write('index.html', homePage(all, raw)); add('/', TODAY, '1.0', [`${SITE}/img/lumi/${HERO.f}.jpg`]);
 
@@ -1097,10 +1145,10 @@ for (const p of pages) {
   const s = stat(p.list);
   const rng = s.min ? `${tr(s.min)}–${tr(s.max)} triệu` : 'giá liên hệ';
   if (p.kind === 'type') {
-    const T = TYPES[p.k]; h1 = `Cho thuê ${T.name} Lumi Hà Nội`; what = `${T.name} cho thuê`; heroPhoto = PAGE_PHOTO.type[p.k];
-    title = `Thuê chung cư Lumi ${T.short} (${T.code.toUpperCase()}) – ${s.n} căn, ${rng} | ${BRAND}`; desc = `${s.n} ${T.name} cho thuê Lumi Hà Nội, giá ${rng}/tháng, diện tích ${m2(s.areaMin)}–${m2(s.areaMax)}. ${s.full} căn full nội thất, ảnh thật, mã căn rõ ràng. Zalo ${PHONE_FMT}.`;
+    const T = TYPES[p.k]; h1 = `Cho thuê chung cư ${T.short} Lumi Hà Nội`; what = `${T.name} cho thuê`; heroPhoto = PAGE_PHOTO.type[p.k];
+    title = `Cho thuê chung cư ${T.short} Lumi Hà Nội – ${s.n} căn, ${rng}`; desc = `${s.n} ${T.name} cho thuê Lumi Hà Nội, giá ${rng}/tháng, diện tích ${m2(s.areaMin)}–${m2(s.areaMax)}. ${s.full} căn full nội thất, ảnh thật, mã căn rõ ràng. Zalo ${PHONE_FMT}.`;
     crumbs = [['Trang chủ', '/'], [cap(T.short), p.url]]; scope = { rent: 1, type: p.k }; filterOpts = { noType: true };
-    related = pages.filter(q => (q.kind === 'ti' || q.kind === 'tt') && q.k === p.k).map(q => [q.url, q.label]).concat(pages.filter(q => q.kind === 'area' && q.list.some(x => x.type === p.k)).map(q => [q.url, `Căn ${q.a}m²`]));
+    related = pages.filter(q => (q.kind === 'tb' || q.kind === 'ti' || q.kind === 'tt') && q.k === p.k).map(q => [q.url, q.label]).concat(pages.filter(q => q.kind === 'area' && q.list.some(x => x.type === p.k)).map(q => [q.url, `Căn ${q.a}m²`]));
     faq = [[`Thuê ${T.name} ở Lumi Hà Nội giá bao nhiêu?`, `Theo bảng hàng hiện tại, ${s.n} căn ${T.short} có giá từ ${tr(s.min)} đến ${tr(s.max)} triệu/tháng, mức giữa ${tr(s.med)} triệu.`], [`Diện tích ${T.name} ở Lumi khoảng bao nhiêu?`, `Các căn ${T.short} đang cho thuê có diện tích từ ${m2(s.areaMin)} đến ${m2(s.areaMax)}.`], [`Có bao nhiêu căn ${T.short} full nội thất?`, `${s.full} trên ${s.n} căn ${T.short} đang cho thuê là căn full nội thất.`]];
   } else if (p.kind === 'tower') {
     h1 = `Cho thuê căn hộ tòa ${p.t} Lumi Hà Nội`; what = `căn hộ cho thuê ở tòa ${p.t}`; heroPhoto = PAGE_PHOTO.tower;
@@ -1123,6 +1171,12 @@ for (const p of pages) {
     title = `Thuê ${T.name} Lumi ${inf.name} – ${s.n} căn, ${rng} | ${BRAND}`; desc = `${s.n} ${T.name} ${inf.name} cho thuê tại Lumi Hà Nội, giá ${rng}/tháng. Ảnh, diện tích, hướng từng căn. Zalo ${PHONE_FMT}.`;
     crumbs = [['Trang chủ', '/'], [cap(T.short), `/cho-thue/${T.slug}/`], [inf.label, p.url]]; scope = { rent: 1, type: p.k, int: p.ik }; filterOpts = { noType: true };
     related = [[`/cho-thue/${T.slug}/`, `Tất cả căn ${T.short}`], [`/cho-thue/${inf.slug}/`, `Tất cả căn ${inf.name}`]];
+  } else if (p.kind === 'tb') {
+    const T = TYPES[p.k]; h1 = `Cho thuê ${T.name} Lumi Hà Nội giá ${p.b.label}`; what = `${T.name} giá ${p.b.label}`; heroPhoto = PAGE_PHOTO.type[p.k];
+    title = `Thuê ${T.name} Lumi ${p.b.label} – ${s.n} căn | ${BRAND}`; desc = `${s.n} ${T.name} cho thuê ở Lumi Hà Nội giá ${p.b.label}/tháng, ${s.full} căn full nội thất, diện tích ${m2(s.areaMin)}–${m2(s.areaMax)}. Ảnh, hướng, tòa từng căn. Zalo ${PHONE_FMT}.`;
+    crumbs = [['Trang chủ', '/'], [cap(T.short), `/cho-thue/${T.slug}/`], [`Giá ${p.b.label}`, p.url]]; scope = { rent: 1, type: p.k, pmin: p.b.min, pmax: p.b.max }; filterOpts = { noType: true };
+    related = [[`/cho-thue/${T.slug}/`, `Tất cả căn ${T.short}`], [`/cho-thue/${p.b.slug}/`, `Mọi căn ${p.b.label}`]].filter(([u]) => builtRent.has(u)).concat(pages.filter(q => q.kind === 'tb' && q !== p && (q.k === p.k || q.b === p.b)).map(q => [q.url, q.label]));
+    faq = [[`Có ${T.name} Lumi ${p.b.label} không?`, `Có ${s.n} căn trên bảng hàng ngày ${DATE_LABEL}, giá từ ${tr(s.min)} đến ${tr(s.max)} triệu/tháng: ${s.full} căn full nội thất, ${s.n - s.full} căn còn lại nội thất cơ bản hoặc chưa ghi rõ.`], [`Tòa nào có ${T.name} ${p.b.label}?`, TOWER_ORDER.filter(t => p.list.some(x => x.tower === t)).map(t => `${t} (${p.list.filter(x => x.tower === t).length} căn)`).join(', ') + '.']];
   } else if (p.kind === 'band') {
     h1 = `Căn hộ Lumi Hà Nội cho thuê giá ${p.b.label}/tháng`; what = `căn giá ${p.b.label}`; heroPhoto = PAGE_PHOTO.band;
     title = `Thuê chung cư Lumi${p.b.min === 0 ? ' giá rẻ' : ''} ${p.b.label}/tháng – ${s.n} căn | ${BRAND}`; desc = `${s.n} căn hộ cho thuê tại Lumi Hà Nội giá ${p.b.label}/tháng: ${uniq(p.list.map(x => x.type)).join(', ')}. Ảnh thật, mã căn rõ ràng. Zalo ${PHONE_FMT}.`;
@@ -1144,6 +1198,10 @@ for (const p of pages) {
     related = tys.map(k => [`/cho-thue/${TYPES[k].slug}/`, `Tất cả căn ${TYPES[k].short}`]).concat(pages.filter(q => q.kind === 'area' && q !== p).map(q => [q.url, `Căn ${q.a}m²`]));
     faq = [[`Thuê căn hộ Lumi ${p.a}m² giá bao nhiêu?`, `Theo bảng hàng ngày ${DATE_LABEL}, ${s.n} căn diện tích ${m2(s.areaMin)}–${m2(s.areaMax)} có giá từ ${tr(s.min)} đến ${tr(s.max)} triệu/tháng, mức giữa ${tr(s.med)} triệu.`]];
   }
+  if (['type', 'int', 'ti', 'band', 'tb', 'zone', 'area', 'tt'].includes(p.kind)) extra += rentTables(p.list, builtRent, {
+    k: p.k || '', ik: p.ik || '', t: p.t || '',
+    name: p.kind === 'zone' ? p.z.name : p.kind === 'area' ? `căn Lumi ${p.a}m²` : p.kind === 'tt' ? `${TYPES[p.k].name} tòa ${p.t}` : p.kind === 'int' ? `căn hộ Lumi ${INTERIORS[p.ik].name}` : p.kind === 'ti' ? `${TYPES[p.k].name} ${INTERIORS[p.ik].name}` : p.kind === 'tb' ? `${TYPES[p.k].name} ${p.b.label}` : p.kind === 'band' ? `căn hộ Lumi ${p.b.label}` : `${TYPES[p.k].name} Lumi`,
+  });
   write(p.url.slice(1) + 'index.html', listPage({ list: p.list, scope, h1, crumbs, canonical: p.url, title, desc, what, related, faq, filterOpts, heroPhoto, extra }));
   add(p.url, lastUpd(p.list), ['type', 'tower', 'zone'].includes(p.kind) ? '0.9' : '0.8');
 }
@@ -1158,6 +1216,7 @@ if (sale.length) {
 const saleHome = sale.length ? '/mua-ban/' : '/';
 for (const slug of [...Object.values(TYPES).map(t => t.slug), ...Object.values(ZONES).map(z => z.slug), ...TOWER_ORDER.map(t => `toa-${t.toLowerCase()}`)]) if (!SALE_PAGES.some(q => q.url === `/mua-ban/${slug}/`)) write(`mua-ban/${slug}/index.html`, redirect(saleHome));
 if (!priceLink(sale)) write('gia-ban-lumi-ha-noi/index.html', redirect(saleHome));
+write('cho-thue-chung-cu-tay-mo/index.html', tayMoPage(rent, builtRent)); add(TAY_MO_URL, modDay(TAY_MO_URL), '0.8');
 write('cac-toa/index.html', towersIndex(rent)); add('/cac-toa/', TODAY, '0.7');
 write('bang-gia-thue-lumi-ha-noi/index.html', pricePage(all)); add('/bang-gia-thue-lumi-ha-noi/', modDay('/bang-gia-thue-lumi-ha-noi/'), '0.9');
 write('kinh-nghiem-thue-can-ho-lumi/index.html', guidePage(all)); add('/kinh-nghiem-thue-can-ho-lumi/', modDay('/kinh-nghiem-thue-can-ho-lumi/'), '0.7');
@@ -1188,7 +1247,7 @@ write('toa/index.html', redirect('/cac-toa/'));
 // Trang ghép không đủ căn: chuyển về trang cha thay vì để 404 (trang có thể đã được Google lưu).
 const built = new Set(pages.map(q => q.url));
 for (const t of TOWER_ORDER) for (const k of Object.keys(TYPES)) { const u = `/cho-thue/toa-${t.toLowerCase()}/${TYPES[k].slug}/`; if (!built.has(u)) write(u.slice(1) + 'index.html', redirect(built.has(`/cho-thue/toa-${t.toLowerCase()}/`) ? `/cho-thue/toa-${t.toLowerCase()}/` : '/cac-toa/')); }
-for (const k of Object.keys(TYPES)) for (const inf of Object.values(INTERIORS)) { const u = `/cho-thue/${TYPES[k].slug}/${inf.slug}/`; if (!built.has(u)) write(u.slice(1) + 'index.html', redirect(built.has(`/cho-thue/${TYPES[k].slug}/`) ? `/cho-thue/${TYPES[k].slug}/` : '/')); }
+for (const k of Object.keys(TYPES)) for (const inf of [...Object.values(INTERIORS), ...TB_BANDS.map(slug => ({ slug }))]) { const u = `/cho-thue/${TYPES[k].slug}/${inf.slug}/`; if (!built.has(u)) write(u.slice(1) + 'index.html', redirect(built.has(`/cho-thue/${TYPES[k].slug}/`) ? `/cho-thue/${TYPES[k].slug}/` : '/')); }
 for (const inf of Object.values(INTERIORS)) write(`noi-that/${inf.slug}/index.html`, redirect(`/cho-thue/${inf.slug}/`));
 
 write('404.html', layout({ title: `Không tìm thấy trang | ${BRAND}`, desc: 'Trang không tồn tại.', canonical: '/404.html', noindex: true, body: `<section class="page-hero"><div class="wrap"><h1>Căn này đã cho thuê hoặc trang không còn</h1><p class="lead">Danh sách được cập nhật liên tục nên căn đã có người thuê sẽ được gỡ. Xem các căn đang trống hoặc nhắn Zalo để được tìm căn tương tự.</p><p class="cta-row"><a class="btn btn-lamp" href="/#danh-sach">Xem căn đang trống</a> <a class="btn btn-ghost" href="${ZALO}" rel="nofollow">Nhắn Zalo ${PHONE_FMT}</a></p></div></section>` }));

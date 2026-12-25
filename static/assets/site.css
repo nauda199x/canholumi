@@ -642,3 +642,4 @@ html:not(.is-tr) .nav .langs .lg-vi{display:none}
 .tl-cta p{margin:0}.tl-cta-h{font-weight:800;font-size:1.15rem;margin-bottom:.25rem!important}
 @media (max-width:600px){.page-hero .btn-big,.tl-cta .btn-big{width:100%;justify-content:center;text-align:center}}
 @media (max-width:600px){.tbl{font-size:.86rem;min-width:440px}.tbl th,.tbl td{padding:.6rem .55rem}.tbl thead th{font-size:.78rem}}
+.art-body .card ul{padding:0}.art-body .card li{margin:0}
